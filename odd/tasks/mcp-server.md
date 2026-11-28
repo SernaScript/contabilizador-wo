@@ -19,10 +19,10 @@ Design: `docs/superpowers/specs/2026-11-27-mcp-server-design.md`. Plan (task det
 | ID | Specs | Route | Status | Commit |
 | - | - | - | - | - |
 | T1 composition root out of ui | S1 | delegated (subagent-driven, user choice) | done (review clean) | e399c15 |
-| T2 one unit of work + busy timeout | S4 | delegated | pending | |
-| T3 schema 0003 (ai_context, origin) | S6, S8 | delegated | pending | |
-| T4 use cases stamp origin + SetCompanyContext | S6, S8 | delegated | pending | |
-| T5 effective mapping by_assistant + export count | S8 | delegated | pending | |
+| T2 one unit of work + busy timeout | S4 | delegated | done (review clean) | f1863f5 |
+| T3 schema 0003 (ai_context, origin) | S6, S8 | delegated | done (review clean) | fa388d4 |
+| T4 use cases stamp origin + SetCompanyContext | S6, S8 | delegated | done (review clean) | ae35bb4 |
+| T5 effective mapping by_assistant + export count | S8 | delegated | done (review clean) | 565f3d3 |
 | T6 mcp server + read tools + heartbeat | S1, S2 | delegated | pending | |
 | T7 write tools, dry run, effects | S4, S7 | delegated | pending | |
 | T8 skills | S3, S4, S5 | delegated | pending | |
