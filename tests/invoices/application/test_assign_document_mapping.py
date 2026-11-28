@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from contabilizador.invoices.application.assign_document_mapping import AssignDocumentMapping
@@ -10,6 +12,7 @@ from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.invoices.domain.normalization import mapping_key_for
 from contabilizador.invoices.domain.status import InvoiceStatus
 from contabilizador.invoices.domain.stored import StoredInvoice
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
 from tests.invoices.application.fakes import (
     FakeInvoiceRepository,
@@ -140,7 +143,7 @@ def test_exported_invoice_is_not_editable_and_nothing_changes(ctx: Context) -> N
 @pytest.mark.parametrize(
     "values", [{}, {"product_code": None}, {"product_code": "  ", "cost_center_code": ""}]
 )
-def test_without_values_nothing_happens(ctx: Context, values: dict[str, str | None]) -> None:
+def test_without_values_nothing_happens(ctx: Context, values: dict[str, Any]) -> None:
     invoice_id = ctx.add("a")
 
     ctx.use_case.execute(COMPANY, [invoice_id], **values)
@@ -245,3 +248,31 @@ def test_a_line_edit_without_values_does_nothing(ctx: Context) -> None:
 
     assert ctx.assigned(invoice_id) == [None, None]
     assert ctx.unit_of_work.transactions == 0
+
+
+def test_assign_document_mapping_stamps_origin(ctx: Context) -> None:
+    invoice_id = ctx.add("a")
+    # una sugerencia previa con otro origen no debe imponerse al sello pedido
+    ctx.memory.remember(
+        mapping_key_for(COMPANY, NIT, RESMA),
+        LineMapping("P-01", "CC-9", origin=ChangeOrigin.ASSISTANT),
+    )
+
+    ctx.use_case.execute(COMPANY, [invoice_id], cost_center_code="CC-1")
+
+    assert {m.origin for m in ctx.memory.entries.values()} == {ChangeOrigin.USER}
+    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [ChangeOrigin.USER] * 2
+
+    ctx.use_case.execute(COMPANY, [invoice_id], product_code="P-03", origin=ChangeOrigin.ASSISTANT)
+    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [ChangeOrigin.ASSISTANT] * 2
+    assert {m.origin for m in ctx.memory.entries.values()} == {ChangeOrigin.ASSISTANT}
+
+
+def test_assign_document_mapping_lines_stamps_origin(ctx: Context) -> None:
+    invoice_id = ctx.add("a")
+    line_id = ctx.stored(invoice_id).lines[0].id
+    ctx.use_case.execute_lines(
+        COMPANY, [line_id], product_code="P-03", origin=ChangeOrigin.ASSISTANT
+    )
+    first = ctx.assigned(invoice_id)[0]
+    assert first is not None and first.origin is ChangeOrigin.ASSISTANT

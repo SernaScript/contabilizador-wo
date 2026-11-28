@@ -10,6 +10,8 @@ from contabilizador.companies.domain.company import DEFAULT_PAYMENT_FORM, Compan
 DEFAULT_WAREHOUSE = "Principal"
 DEFAULT_UNIT = "Und."
 
+MAX_AI_CONTEXT_CHARS = 20_000
+
 
 def _comparable(name: str) -> str:
     # mismo nombre para el usuario aunque cambien mayusculas o espacios
@@ -90,6 +92,26 @@ class UpdateCompany:
         updated = replace(current, **provided)
         _ensure_unique_name(self._companies, updated.name, except_id=company_id)
         return self._companies.save(updated)
+
+
+class SetCompanyContext:
+    """Saves the free text the assistant reads to understand the company."""
+
+    def __init__(self, companies: CompanyRepository) -> None:
+        self._companies = companies
+
+    def execute(self, company_id: int, text: str) -> Company:
+        """Raises:
+        LookupError: the company does not exist.
+        ValueError: the text is longer than ``MAX_AI_CONTEXT_CHARS``.
+        """
+        context = text.strip()
+        if len(context) > MAX_AI_CONTEXT_CHARS:
+            raise ValueError("ai context too long")
+        current = self._companies.get(company_id)
+        if current is None:
+            raise LookupError(f"company {company_id} not found")
+        return self._companies.save(replace(current, ai_context=context))
 
 
 class ListCompanies:

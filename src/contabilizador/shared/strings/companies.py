@@ -37,3 +37,12 @@ NEW_COMPANY_SUBMIT = "Crear empresa"
 
 def company_created(name: str) -> str:
     return f"Empresa «{name}» creada"
+
+
+COMPANY_AI_CONTEXT_OUTLINE = (
+    "Actividad de la empresa:\n\n"
+    "Qué compra habitualmente y a quién:\n\n"
+    "Cómo usa los centros de costo:\n\n"
+    "Reglas para elegir producto (ejemplos reales):\n\n"
+    "Excepciones y casos especiales:\n"
+)

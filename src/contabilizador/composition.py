@@ -32,6 +32,7 @@ from contabilizador.companies.application.use_cases import (
     CreateCompany,
     DeleteCompany,
     ListCompanies,
+    SetCompanyContext,
     UpdateCompany,
 )
 from contabilizador.companies.infrastructure.repository import SqlAlchemyCompanyRepository
@@ -98,6 +99,7 @@ class Services:
     # Empresas
     create_company: CreateCompany
     update_company: UpdateCompany
+    set_company_context: SetCompanyContext
     list_companies: ListCompanies
     delete_company: DeleteCompany
     # Proveedores
@@ -160,6 +162,7 @@ def build_services(db_path: Path) -> Services:
         unit_of_work=unit_of_work,
         create_company=CreateCompany(companies),
         update_company=UpdateCompany(companies),
+        set_company_context=SetCompanyContext(companies),
         list_companies=ListCompanies(companies),
         delete_company=DeleteCompany(companies),
         configure_supplier=ConfigureSupplier(suppliers),

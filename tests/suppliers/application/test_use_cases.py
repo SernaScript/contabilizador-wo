@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from contabilizador.companies.domain.company import Company
 from contabilizador.companies.infrastructure.repository import SqlAlchemyCompanyRepository
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.application.use_cases import (
     ConfigureSupplier,
     DeleteSupplierConfig,
@@ -73,3 +74,13 @@ def test_delete(session_factory: sessionmaker[Session]) -> None:
     ConfigureSupplier(repo).execute(cid, "111", "K", ["A"], "A")
     DeleteSupplierConfig(repo).execute(cid, "111")
     assert ListSupplierConfigs(repo).execute(cid) == []
+
+
+def test_configure_supplier_records_the_origin(session_factory: sessionmaker[Session]) -> None:
+    cid = _cid(session_factory)
+    repo = SqlAlchemySupplierConfigRepository(session_factory)
+    use_case = ConfigureSupplier(repo)
+    use_case.execute(cid, "900123456", "P", ["A"], "A", origin=ChangeOrigin.ASSISTANT)
+    assert ListSupplierConfigs(repo).execute(cid)[0].origin is ChangeOrigin.ASSISTANT
+    use_case.execute(cid, "900123456", "P", ["A"], "A")
+    assert ListSupplierConfigs(repo).execute(cid)[0].origin is ChangeOrigin.USER

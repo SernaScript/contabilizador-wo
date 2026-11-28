@@ -6,6 +6,7 @@ from contabilizador.companies.application.use_cases import (
     CreateCompany,
     DeleteCompany,
     ListCompanies,
+    SetCompanyContext,
     UpdateCompany,
 )
 from contabilizador.companies.infrastructure.repository import SqlAlchemyCompanyRepository
@@ -90,3 +91,36 @@ def test_update_may_keep_or_recase_its_own_name(session_factory: sessionmaker[Se
 def test_duplicate_name_error_is_a_value_error() -> None:
     # las pantallas ya tratan ValueError como dato invalido del usuario
     assert issubclass(DuplicateCompanyNameError, ValueError)
+
+
+def test_set_company_context_saves_text_and_keeps_other_fields(
+    session_factory: sessionmaker[Session],
+) -> None:
+    repo = SqlAlchemyCompanyRepository(session_factory)
+    created = CreateCompany(repo).execute(
+        name="ACME", internal_third_party_id="1", warehouse="Norte"
+    )
+    assert created.id is not None
+    saved = SetCompanyContext(repo).execute(created.id, "  Compra papel  ")
+    stored = repo.get(created.id)
+    assert stored is not None
+    assert saved.ai_context == stored.ai_context == "Compra papel"
+    assert (stored.name, stored.warehouse) == ("ACME", "Norte")
+
+
+def test_set_company_context_rejects_unknown_company(
+    session_factory: sessionmaker[Session],
+) -> None:
+    with pytest.raises(LookupError):
+        SetCompanyContext(SqlAlchemyCompanyRepository(session_factory)).execute(999, "x")
+
+
+def test_set_company_context_rejects_text_over_the_limit(
+    session_factory: sessionmaker[Session],
+) -> None:
+    repo = SqlAlchemyCompanyRepository(session_factory)
+    created = CreateCompany(repo).execute(name="ACME", internal_third_party_id="1")
+    assert created.id is not None
+    with pytest.raises(ValueError, match="ai context too long"):
+        SetCompanyContext(repo).execute(created.id, "x" * 20_001)
+    assert SetCompanyContext(repo).execute(created.id, "x" * 20_000).ai_context == "x" * 20_000
