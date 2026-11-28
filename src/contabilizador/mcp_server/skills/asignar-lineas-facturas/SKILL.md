@@ -36,4 +36,7 @@ description: "Asigna producto y centro de costo a las líneas de facturas pendie
    `dry_run=false`. Si el usuario pide ajustes, vuelve al paso 4. Nunca apliques sin ese sí.
 8. Informa el resultado según `applied` y `counts`.
 9. Si el usuario corrigió tu propuesta, ofrécele agregar esa corrección al contexto de la
-   empresa (con `set_company_context`, de nuevo con `dry_run=true` y su aprobación).
+   empresa. `set_company_context` reemplaza todo: lee el texto completo actual con
+   `get_company_context`, incorpora la corrección y envía el texto completo, primero con
+   `dry_run=true` para que el usuario vea el antes → después completo, y solo aplica con
+   su aprobación.

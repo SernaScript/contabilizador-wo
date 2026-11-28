@@ -81,3 +81,10 @@ def test_skill_files_pass_integrity_checks(server: FastMCP) -> None:
     skills = read_skills(server)
 
     assert set(skills) == set(DESCRIPTIONS)
+
+
+def test_adding_a_correction_to_the_context_sends_the_whole_text() -> None:
+    for name in DESCRIPTIONS:
+        text = body(name)
+        assert "reemplaza todo" in text, name
+        assert "texto completo actual" in text, name
