@@ -58,10 +58,17 @@
 ```python
 def test_composition_does_not_import_qt():
     out = subprocess.run(
-        [sys.executable, "-c", "import sys, contabilizador.composition; print('PySide6' in sys.modules)"],
-        capture_output=True, text=True, check=True,
+        [
+            sys.executable,
+            "-c",
+            "import sys, contabilizador.composition; print('PySide6' in sys.modules)",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     assert out == "False"
+
 
 def test_build_services_exposes_db_path(tmp_path):
     services = build_services(tmp_path / "app.db")
@@ -105,11 +112,13 @@ def test_rollback_discards_company_catalog_and_supplier_writes(services):
     assert services.list_supplier_configs.execute(cid) == []
     assert services.companies.get(cid).name == "ACME"
 
+
 def test_reads_inside_a_transaction_see_its_writes(services):
     cid = services.create_company.execute("ACME", "1").id
     with services.unit_of_work.transaction():
         services.save_product.execute(cid, "P1", "Papel")
         assert [p.code for p in services.list_products.execute(cid)] == ["P1"]
+
 
 def test_connections_wait_for_a_locked_database(services):
     with services.engine.connect() as conn:
@@ -262,14 +271,19 @@ def test_assign_document_mapping_stamps_origin(...):
 
 ```python
 def test_assistant_assignment_is_marked():
-    s = suggest_mapping(assigned=LineMapping("P1", "C1", origin=ChangeOrigin.ASSISTANT),
-                        remembered=None, supplier_default_product=None)
+    s = suggest_mapping(
+        assigned=LineMapping("P1", "C1", origin=ChangeOrigin.ASSISTANT),
+        remembered=None,
+        supplier_default_product=None,
+    )
     assert s.source is MappingSource.ASSIGNED and s.by_assistant
-def test_assistant_memory_is_marked(): ...           # source MEMORY, by_assistant True
-def test_assistant_supplier_default_is_marked(): ... # supplier_default_origin=ASSISTANT -> True
+
+
+def test_assistant_memory_is_marked(): ...  # source MEMORY, by_assistant True
+def test_assistant_supplier_default_is_marked(): ...  # supplier_default_origin=ASSISTANT -> True
 def test_cost_center_only_assignment_with_assistant_memory_is_marked(): ...
-def test_user_records_are_not_marked(): ...          # every source with USER -> False
-def test_candidate_counts_assistant_lines(): ...     # 2 of 3 lines -> assistant_line_count == 2
+def test_user_records_are_not_marked(): ...  # every source with USER -> False
+def test_candidate_counts_assistant_lines(): ...  # 2 of 3 lines -> assistant_line_count == 2
 def test_preview_counts_assistant_lines_of_exportable_documents_only(): ...
 ```
 
@@ -623,7 +637,9 @@ Risk: item 2 (writes another application's config file). Item 5 (spawns a subpro
 
 ```python
 ASSISTANT_PAGE_TITLE = "Asistente IA"
-ASSISTANT_PAGE_SUBTITLE = "Conecta Claude para que configure proveedores, catálogo y facturas con tu visto bueno."
+ASSISTANT_PAGE_SUBTITLE = (
+    "Conecta Claude para que configure proveedores, catálogo y facturas con tu visto bueno."
+)
 ASSISTANT_DESKTOP = "Claude Desktop"
 ASSISTANT_CODE = "Claude Code"
 ASSISTANT_CONFIGURED = "Configurado"
@@ -631,19 +647,25 @@ ASSISTANT_NOT_CONFIGURED = "No configurado"
 ASSISTANT_CONNECT = "Conectar"
 ASSISTANT_DISCONNECT = "Quitar"
 ASSISTANT_DESKTOP_MISSING = "Claude Desktop no está disponible en este sistema."
-ASSISTANT_CODE_MISSING = "No encontramos el comando claude. Instala Claude Code y vuelve a abrir esta página."
+ASSISTANT_CODE_MISSING = (
+    "No encontramos el comando claude. Instala Claude Code y vuelve a abrir esta página."
+)
 ASSISTANT_RESTART_DESKTOP = "Listo. Reinicia Claude Desktop para que tome el cambio."
 ASSISTANT_CODE_CONNECTED = "Listo. Claude Code ya puede usar el servidor."
 ASSISTANT_VERIFY = "Verificar conexión"
 ASSISTANT_CHECK_LABELS = {  # keyed by CheckName value
-    "starts": "El servidor arranca", "protocol": "Responde al protocolo MCP",
-    "tools": "Herramientas publicadas", "skills": "Skills publicadas",
+    "starts": "El servidor arranca",
+    "protocol": "Responde al protocolo MCP",
+    "tools": "Herramientas publicadas",
+    "skills": "Skills publicadas",
     "database": "Base de datos accesible",
 }
 ASSISTANT_CHECK_SKIPPED = "No se ejecutó"
 ASSISTANT_NEVER_CONNECTED = "Ningún cliente se ha conectado todavía."
 ASSISTANT_INVALID_DESKTOP_CONFIG_TITLE = "No pudimos leer la configuración de Claude Desktop"
-ASSISTANT_INVALID_DESKTOP_CONFIG_MESSAGE = "El archivo no es JSON válido. No lo modificamos; revísalo o restáuralo y vuelve a intentar."
+ASSISTANT_INVALID_DESKTOP_CONFIG_MESSAGE = (
+    "El archivo no es JSON válido. No lo modificamos; revísalo o restáuralo y vuelve a intentar."
+)
 ASSISTANT_CLAUDE_CODE_FAILED_TITLE = "Claude Code no aceptó el cambio"
 ```
 
@@ -729,6 +751,8 @@ def test_saving_the_form_does_not_touch_the_context(...):
 ```python
 INVOICES_ASSISTANT_BADGE = "IA"
 INVOICES_ASSISTANT_TOOLTIP = "Asignado por la IA. Si lo cambias a mano, la marca desaparece."
+
+
 def export_assistant_lines(count: int) -> str:
     return "1 línea asignada por la IA" if count == 1 else f"{count} líneas asignadas por la IA"
 ```
