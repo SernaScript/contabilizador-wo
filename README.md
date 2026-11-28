@@ -122,7 +122,7 @@ Cross-module seams:
   suppliers, catalog and invoices repositories satisfy structurally.
 - `exports/infrastructure/invoice_candidate_source.py` adapts stored invoices (with their
   effective line mapping: manual > memory > supplier default) into export candidates.
-- `ui/composition.py` (`build_services`) is the only place that picks adapters; it runs
+- `composition.py` (`build_services`) is the only place that picks adapters; it runs
   migrations and wires every use case into a `Services` object the window receives.
 
 ### UI

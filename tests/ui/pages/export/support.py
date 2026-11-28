@@ -13,11 +13,11 @@ from typing import Any
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 
+from contabilizador.composition import Services
 from contabilizador.exports.application.export_batch import ExportRequest
 from contabilizador.exports.domain.batch import Batch
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.invoices.domain.document import DocumentKind, ParsedLine
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import ErrorPresentation, ErrorPresenter
 from contabilizador.ui.tasks import TaskHandle
 from tests.invoices.factories import make_document

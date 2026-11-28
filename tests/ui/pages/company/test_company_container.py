@@ -6,11 +6,11 @@ from dataclasses import replace
 from typing import Any, cast
 
 from contabilizador.companies.application.use_cases import ListCompanies, UpdateCompany
+from contabilizador.composition import Services
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.exports.infrastructure.repositories import SqlAlchemyConsecutiveRepository
 from contabilizador.shared import strings
 from contabilizador.shared.db import create_session_factory
-from contabilizador.ui.composition import Services
 from contabilizador.ui.pages.company.container import CompanyContainer
 from contabilizador.ui.pages.company.form import CompanyValues
 from contabilizador.ui.tasks import QtTaskRunner, TaskRunner

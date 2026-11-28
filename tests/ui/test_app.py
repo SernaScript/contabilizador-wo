@@ -2,9 +2,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QLabel
 
+from contabilizador.composition import build_services
 from contabilizador.shared import strings
 from contabilizador.ui.app import create_main_window
-from contabilizador.ui.composition import build_services
 
 
 def test_main_window_has_spanish_title_and_tabs(qtbot, tmp_path: Path) -> None:

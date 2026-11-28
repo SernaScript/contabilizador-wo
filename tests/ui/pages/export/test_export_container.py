@@ -12,6 +12,7 @@ import pytest
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication, QWidget
 
+from contabilizador.composition import Services
 from contabilizador.exports.domain.batch import Batch
 from contabilizador.exports.domain.errors import (
     CompanyNotFoundError,
@@ -21,7 +22,6 @@ from contabilizador.exports.domain.errors import (
 )
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.invoices.domain.document import DocumentKind
-from contabilizador.ui.composition import Services
 from contabilizador.ui.pages.export.container import ExportSheetContainer
 from contabilizador.ui.pages.export.view import ExportSheet
 from contabilizador.ui.settings import AppSettings

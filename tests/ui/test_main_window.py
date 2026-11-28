@@ -11,9 +11,9 @@ from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QLabel
 
+from contabilizador.composition import build_services
 from contabilizador.invoices.domain.status import InvoiceStatus
 from contabilizador.shared import strings
-from contabilizador.ui.composition import build_services
 from contabilizador.ui.main_window import DEFAULT_SIZE, PAGE_ONBOARDING, MainWindow
 from contabilizador.ui.pages.invoices.model import Column
 from contabilizador.ui.pages.onboarding.view import STEP_CATALOG, STEP_COMPANY

@@ -88,6 +88,7 @@ class Services:
     """Every use case the screens call, plus the repositories some dialogs read."""
 
     engine: Engine
+    db_path: Path
     companies: CompanyRepository
     suppliers: SupplierConfigRepository
     products: ProductRepository
@@ -149,6 +150,7 @@ def build_services(db_path: Path) -> Services:
     candidates = InvoiceExportCandidateSource(invoices, memory, suppliers)
     return Services(
         engine=engine,
+        db_path=db_path,
         companies=companies,
         suppliers=suppliers,
         products=products,

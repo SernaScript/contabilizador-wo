@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QWidget
 
-from contabilizador.ui.composition import Services, build_services
+from contabilizador.composition import Services, build_services
 from contabilizador.ui.settings import AppSettings
 from tests.ui.pages.export.support import Opener, Seed, SpyPresenter, seed_company
 

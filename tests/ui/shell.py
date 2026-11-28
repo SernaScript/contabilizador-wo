@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QWidget
 
-from contabilizador.ui.composition import Services
+from contabilizador.composition import Services
 from contabilizador.ui.errors import ErrorPresentation, ErrorPresenter
 from contabilizador.ui.main_window import MainWindow
 from contabilizador.ui.settings import AppSettings

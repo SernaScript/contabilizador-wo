@@ -24,6 +24,7 @@ from typing import Any
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QWidget
 
+from contabilizador.composition import Services
 from contabilizador.exports.application.export_batch import ExportRequest
 from contabilizador.exports.application.preview_export import ExportPreview, PreviewExport
 from contabilizador.exports.domain.batch import Batch
@@ -35,7 +36,6 @@ from contabilizador.exports.domain.errors import (
 )
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import CONTEXT_EXPORT, ErrorPresentation, ErrorPresenter
 from contabilizador.ui.pages.export.desktop import (
     DestinationChooser,

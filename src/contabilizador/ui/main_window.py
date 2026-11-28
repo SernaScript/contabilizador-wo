@@ -26,10 +26,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
+from contabilizador.composition import Services
 from contabilizador.shared import strings
 from contabilizador.ui import actions
 from contabilizador.ui.branding import app_icon
-from contabilizador.ui.composition import Services
 from contabilizador.ui.dialogs.shortcuts_dialog import ShortcutsDialog
 from contabilizador.ui.errors import ErrorPresenter
 from contabilizador.ui.pages.batches import BatchesContainer

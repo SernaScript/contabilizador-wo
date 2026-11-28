@@ -6,9 +6,9 @@ from typing import Any
 from PySide6.QtCore import QCoreApplication, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from contabilizador.composition import build_services
 from contabilizador.shared import strings
 from contabilizador.ui import app as app_module
-from contabilizador.ui.composition import build_services
 from contabilizador.ui.fonts import FONT_FAMILY
 from contabilizador.ui.main_window import MainWindow
 from contabilizador.ui.settings import AppSettings

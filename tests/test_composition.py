@@ -1,10 +1,12 @@
+import subprocess
+import sys
 from pathlib import Path
 
 from sqlalchemy import inspect
 
 from contabilizador.catalog.application.import_catalog import CatalogKind
+from contabilizador.composition import Services, build_services
 from contabilizador.shared.db import create_engine_for
-from contabilizador.ui.composition import Services, build_services
 
 
 def test_build_services_migrates_database_and_wires_use_cases(
@@ -58,3 +60,25 @@ def test_build_services_wires_the_redesign_use_cases(
     services.write_catalog_template.execute(template, CatalogKind.PRODUCT)
     assert template.is_file()
     services.close()
+
+
+def test_composition_does_not_import_qt() -> None:
+    out = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, contabilizador.composition; print('PySide6' in sys.modules)",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert out == "False"
+
+
+def test_build_services_exposes_db_path(tmp_path: Path) -> None:
+    services = build_services(tmp_path / "app.db")
+    try:
+        assert services.db_path == tmp_path / "app.db"
+    finally:
+        services.close()

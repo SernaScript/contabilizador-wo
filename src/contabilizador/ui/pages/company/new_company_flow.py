@@ -11,8 +11,8 @@ from PySide6.QtWidgets import QWidget
 
 from contabilizador.companies.application.errors import DuplicateCompanyNameError
 from contabilizador.companies.domain.company import Company
+from contabilizador.composition import Services
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import ErrorPresenter
 from contabilizador.ui.pages.company.form import CompanyValues
 from contabilizador.ui.pages.company.new_company_dialog import NewCompanyDialog

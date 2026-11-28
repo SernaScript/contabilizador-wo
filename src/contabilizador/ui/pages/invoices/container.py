@@ -18,6 +18,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QFileDialog, QVBoxLayout, QWidget
 
 from contabilizador.catalog.domain.catalog import CostCenter, Product
+from contabilizador.composition import Services
 from contabilizador.exports.application.preview_export import ExportPreview
 from contabilizador.invoices.application.assign_line_mapping import LineAssignment
 from contabilizador.invoices.application.errors import ImportCancelledError
@@ -25,7 +26,6 @@ from contabilizador.invoices.application.import_invoice_files import ImportRepor
 from contabilizador.invoices.application.list_pending_documents import PendingDocuments
 from contabilizador.shared import strings
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import CONTEXT_IMPORT, ErrorPresenter
 from contabilizador.ui.pages.invoices.import_report import ImportReportDialog, has_details
 from contabilizador.ui.pages.invoices.model import DocumentTreeModel

@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from contabilizador.composition import Services
 from contabilizador.invoices.domain.status import InvoiceStatus
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import ErrorPresenter
 from contabilizador.ui.pages.onboarding.view import (
     FIRST_RUN,

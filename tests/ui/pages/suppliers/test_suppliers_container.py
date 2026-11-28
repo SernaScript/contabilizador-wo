@@ -3,8 +3,8 @@
 import pytest
 from PySide6.QtWidgets import QDialog
 
+from contabilizador.composition import Services
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.pages.suppliers.container import SuppliersContainer
 from contabilizador.ui.tasks import QtTaskRunner
 from contabilizador.ui.widgets import ToastHost

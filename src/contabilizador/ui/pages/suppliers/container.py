@@ -23,10 +23,10 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
 
 from contabilizador.catalog.domain.catalog import Product
+from contabilizador.composition import Services
 from contabilizador.invoices.application.list_pending_documents import PendingDocuments
 from contabilizador.shared import strings
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import ErrorPresenter
 from contabilizador.ui.pages.suppliers.confirm import ask_confirmation
 from contabilizador.ui.pages.suppliers.rows import (
