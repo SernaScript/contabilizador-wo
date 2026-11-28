@@ -5,14 +5,15 @@ import subprocess
 from collections.abc import Callable
 
 from contabilizador.mcp_server.clients.launch import LaunchSpec
-from contabilizador.mcp_server.server import SERVER_NAME
+from contabilizador.mcp_server.identity import SERVER_NAME
 
 CLI_NAME = "claude"
 CLI_TIMEOUT_SECONDS = 30
 
 
 class ClaudeCodeError(Exception):
-    """The ``claude`` CLI is missing or exited with an error; ``stderr`` is its output."""
+    """The ``claude`` CLI is missing, could not run or exited with an error. ``stderr`` is
+    its error output (stdout when stderr is empty) or why it could not run."""
 
     def __init__(self, stderr: str) -> None:
         super().__init__(stderr or "claude CLI failed")
@@ -20,9 +21,11 @@ class ClaudeCodeError(Exception):
 
 
 def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
-    # utf-8 explícito: en Windows el locale no lo es y la salida trae rutas con tildes
+    # utf-8 explícito: en Windows el locale no lo es y la salida trae rutas con tildes.
+    # stdin cerrado: si el CLI pregunta algo, falla en vez de esperar hasta el timeout
     return subprocess.run(
         command,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -43,6 +46,7 @@ class ClaudeCodeConnector:
         self._run = run
 
     def available(self) -> bool:
+        """Only looks ``claude`` up on PATH; never runs it."""
         return self._which(CLI_NAME) is not None
 
     def is_configured(self) -> bool:
@@ -50,7 +54,7 @@ class ClaudeCodeConnector:
         claude = self._which(CLI_NAME)
         if claude is None:
             return False
-        return self._run([claude, "mcp", "get", SERVER_NAME]).returncode == 0
+        return self._invoke([claude, "mcp", "get", SERVER_NAME]).returncode == 0
 
     def connect(self, spec: LaunchSpec) -> None:
         # El nombre va antes de -e porque -e acepta varios valores
@@ -78,6 +82,12 @@ class ClaudeCodeConnector:
         claude = self._which(CLI_NAME)
         if claude is None:
             raise ClaudeCodeError(f"{CLI_NAME} not found on PATH")
-        result = self._run([claude, *args])
+        result = self._invoke([claude, *args])
         if result.returncode != 0:
-            raise ClaudeCodeError(result.stderr)
+            raise ClaudeCodeError(result.stderr.strip() or result.stdout.strip())
+
+    def _invoke(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        try:
+            return self._run(command)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            raise ClaudeCodeError(str(error)) from error

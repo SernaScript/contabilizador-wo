@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from contabilizador.mcp_server.clients.launch import LaunchSpec
-from contabilizador.mcp_server.server import SERVER_NAME
+from contabilizador.mcp_server.identity import SERVER_NAME
 
 CONFIG_FILENAME = "claude_desktop_config.json"
 BACKUP_SUFFIX = ".contabilizador-backup"
@@ -33,25 +33,36 @@ class InvalidDesktopConfigError(Exception):
 def desktop_config_path(
     *, platform: str = sys.platform, home: Path | None = None, env: Mapping[str, str] = os.environ
 ) -> Path | None:
-    """``None`` where Claude Desktop does not exist (Linux) or Windows lacks ``APPDATA``."""
+    """``None`` where Claude Desktop does not exist (Linux) or Windows has neither
+    ``APPDATA`` nor an MSIX package folder."""
     if platform == "darwin":
         base = home if home is not None else Path.home()
         return base / "Library" / "Application Support" / "Claude" / CONFIG_FILENAME
-    if platform == "win32" and (config_dir := _windows_config_dir(env)) is not None:
-        return config_dir / CONFIG_FILENAME
+    if platform == "win32":
+        return _windows_config_path(env)
     return None
 
 
-def _windows_config_dir(env: Mapping[str, str]) -> Path | None:
-    # La versión de la Microsoft Store (MSIX) redirige AppData a su paquete
+def _windows_config_path(env: Mapping[str, str]) -> Path | None:
+    """Prefers the location that already holds the file: MSIX file, classic file, MSIX
+    folder, classic folder."""
+    # La versión de la Microsoft Store (MSIX) redirige AppData a su paquete, pero quien migró
+    # del instalador clásico puede tener el archivo solo en el %APPDATA% real
     local = env.get("LOCALAPPDATA")
-    if local:
-        packaged = sorted(Path(local, "Packages").glob("Claude_*/LocalCache/Roaming/Claude"))
-        for candidate in packaged:
-            if candidate.is_dir():
-                return candidate
+    packaged = (
+        [
+            folder / CONFIG_FILENAME
+            for folder in sorted(Path(local, "Packages").glob("Claude_*/LocalCache/Roaming/Claude"))
+            if folder.is_dir()
+        ]
+        if local
+        else []
+    )
     roaming = env.get("APPDATA")
-    return Path(roaming, "Claude") if roaming else None
+    classic = [Path(roaming, "Claude", CONFIG_FILENAME)] if roaming else []
+    existing = [path for path in (*packaged, *classic) if path.is_file()]
+    candidates = [*existing, *packaged, *classic]
+    return candidates[0] if candidates else None
 
 
 def is_configured(path: Path) -> bool:
@@ -106,17 +117,22 @@ def _servers(config: dict[str, Any]) -> dict[str, Any]:
 
 def _write(path: Path, config: dict[str, Any]) -> None:
     _back_up_once(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # Un symlink (dotfiles) sigue siéndolo: se reemplaza el archivo al que apunta
+    target = path.resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
     data = (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     # Archivo temporal en la misma carpeta + replace: nunca queda un archivo a medias
-    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    fd, temp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
     temp = Path(temp_name)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        temp.replace(path)
+        if target.exists():
+            # mkstemp crea con 0600: se conservan los permisos del original
+            shutil.copymode(target, temp)
+        temp.replace(target)
     except BaseException:
         temp.unlink(missing_ok=True)
         raise

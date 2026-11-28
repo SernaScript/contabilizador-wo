@@ -1,4 +1,6 @@
 import json
+import stat
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -156,21 +158,58 @@ def test_paths_with_spaces_and_accents_round_trip(tmp_path: Path) -> None:
     assert "Contabilidad José Pérez" in cfg.read_text(encoding="utf-8")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_connect_writes_through_a_symlink(tmp_path: Path) -> None:
+    real = tmp_path / "dotfiles" / "claude.json"
+    write_json(real, {"theme": "dark"})
+    cfg = config_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    cfg.symlink_to(real)
+
+    connect(cfg, SPEC)
+
+    assert cfg.is_symlink()
+    assert read_json(real) == {"theme": "dark", "mcpServers": {SERVER: ENTRY}}
+    assert sorted(p.name for p in real.parent.iterdir()) == [real.name]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_connect_keeps_the_file_mode(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    write_json(cfg, {"theme": "dark"})
+    cfg.chmod(0o644)
+
+    connect(cfg, SPEC)
+
+    assert stat.S_IMODE(cfg.stat().st_mode) == 0o644
+
+
 def test_desktop_config_path_per_platform(tmp_path: Path) -> None:
     home = tmp_path / "home"
     roaming = tmp_path / "AppData" / "Roaming"
     local = tmp_path / "AppData" / "Local"
     env = {"APPDATA": str(roaming), "LOCALAPPDATA": str(local)}
     name = "claude_desktop_config.json"
+    classic = roaming / "Claude" / name
+    msix = local / "Packages" / "Claude_pzs8sxrjxfjjc" / "LocalCache" / "Roaming" / "Claude"
+
+    def windows_path() -> Path | None:
+        return desktop_config_path(platform="win32", home=home, env=env)
 
     assert desktop_config_path(platform="darwin", home=home, env={}) == (
         home / "Library" / "Application Support" / "Claude" / name
     )
-    assert desktop_config_path(platform="win32", home=home, env=env) == roaming / "Claude" / name
+    assert desktop_config_path(platform="linux", home=home, env=env) is None
     assert desktop_config_path(platform="win32", home=home, env={}) is None
 
-    msix = local / "Packages" / "Claude_pzs8sxrjxfjjc" / "LocalCache" / "Roaming" / "Claude"
+    # 4. Nada existe todavía: %APPDATA%\Claude
+    assert windows_path() == classic
+    # 3. Solo existe la carpeta MSIX
     msix.mkdir(parents=True)
-    assert desktop_config_path(platform="win32", home=home, env=env) == msix / name
-
-    assert desktop_config_path(platform="linux", home=home, env=env) is None
+    assert windows_path() == msix / name
+    # 2. Migración: carpeta MSIX sin archivo y el archivo real en %APPDATA%
+    write_json(classic, {"theme": "dark"})
+    assert windows_path() == classic
+    # 1. El archivo MSIX gana cuando existe
+    write_json(msix / name, {})
+    assert windows_path() == msix / name

@@ -8,10 +8,12 @@ from fastmcp.skills.provider import SkillsDirectoryProvider
 from contabilizador.composition import Services
 from contabilizador.mcp_server import texts
 from contabilizador.mcp_server.heartbeat import HeartbeatMiddleware
+from contabilizador.mcp_server.identity import SERVER_NAME
 from contabilizador.mcp_server.read_tools import register_read_tools
 from contabilizador.mcp_server.write_tools import register_write_tools
 
-SERVER_NAME = "contabilizador-wo"
+__all__ = ["SERVER_NAME", "SKILLS_DIR", "build_server"]
+
 SKILLS_DIR = Path(__file__).parent / "skills"
 
 

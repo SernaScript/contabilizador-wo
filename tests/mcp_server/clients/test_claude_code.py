@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -11,16 +12,28 @@ CLAUDE = "/opt/bin/claude"
 
 
 class FakeRun:
-    """Records each command and answers with a fixed exit code."""
+    """Records each command and answers with a fixed exit code, or raises ``error``."""
 
-    def __init__(self, returncode: int = 0, stderr: str = "") -> None:
+    def __init__(
+        self,
+        returncode: int = 0,
+        stderr: str = "",
+        stdout: str = "",
+        error: Exception | None = None,
+    ) -> None:
         self.returncode = returncode
         self.stderr = stderr
+        self.stdout = stdout
+        self.error = error
         self.calls: list[list[str]] = []
 
     def __call__(self, command: list[str]) -> subprocess.CompletedProcess[str]:
         self.calls.append(command)
-        return subprocess.CompletedProcess(command, self.returncode, stdout="", stderr=self.stderr)
+        if self.error is not None:
+            raise self.error
+        return subprocess.CompletedProcess(
+            command, self.returncode, stdout=self.stdout, stderr=self.stderr
+        )
 
 
 def connector(run: FakeRun, path: str | None = CLAUDE) -> ClaudeCodeConnector:
@@ -90,3 +103,34 @@ def test_failure_raises_with_stderr(tmp_path: Path) -> None:
     assert raised.value.stderr == "MCP server contabilizador-wo already exists"
     with pytest.raises(ClaudeCodeError):
         connector(run).disconnect()
+
+
+def test_failure_without_stderr_reports_stdout() -> None:
+    run = FakeRun(returncode=1, stdout="No MCP server found with name: contabilizador-wo\n")
+
+    with pytest.raises(ClaudeCodeError) as raised:
+        connector(run).disconnect()
+
+    assert raised.value.stderr == "No MCP server found with name: contabilizador-wo"
+    assert str(raised.value) == "No MCP server found with name: contabilizador-wo"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        subprocess.TimeoutExpired([CLAUDE, "mcp"], 30),
+        PermissionError(13, "Permission denied", CLAUDE),
+    ],
+    ids=["timeout", "os-error"],
+)
+def test_cli_that_cannot_run_raises_claude_code_error(tmp_path: Path, error: Exception) -> None:
+    calls: list[Callable[[ClaudeCodeConnector], object]] = [
+        lambda c: c.is_configured(),
+        lambda c: c.connect(server_launch_spec(tmp_path)),
+        lambda c: c.disconnect(),
+    ]
+    for call in calls:
+        with pytest.raises(ClaudeCodeError) as raised:
+            call(connector(FakeRun(error=error)))
+        assert raised.value.stderr == str(error)
+        assert raised.value.__cause__ is error
