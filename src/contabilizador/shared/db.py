@@ -30,17 +30,19 @@ def sqlite_url(db_path: Path) -> str:
     return f"sqlite:///{db_path.resolve().as_posix()}"
 
 
-def _enable_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
+def _configure_connection(dbapi_connection: Any, _record: Any) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
+    # la app y el servidor MCP comparten el archivo: esperar en vez de fallar si esta bloqueado
+    cursor.execute("PRAGMA busy_timeout=5000")
     cursor.close()
 
 
 def create_engine_for(db_path: Path) -> Engine:
-    """Engine for a SQLite file; creates parent folders and enables foreign keys."""
+    """Engine for a SQLite file; creates parent folders, enables foreign keys, busy timeout."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(sqlite_url(db_path))
-    event.listen(engine, "connect", _enable_foreign_keys)
+    event.listen(engine, "connect", _configure_connection)
     return engine
 
 

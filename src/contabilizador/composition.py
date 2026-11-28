@@ -94,6 +94,7 @@ class Services:
     products: ProductRepository
     cost_centers: CostCenterRepository
     invoices: InvoiceRepository
+    unit_of_work: SqlAlchemyUnitOfWork
     # Empresas
     create_company: CreateCompany
     update_company: UpdateCompany
@@ -156,6 +157,7 @@ def build_services(db_path: Path) -> Services:
         products=products,
         cost_centers=cost_centers,
         invoices=invoices,
+        unit_of_work=unit_of_work,
         create_company=CreateCompany(companies),
         update_company=UpdateCompany(companies),
         list_companies=ListCompanies(companies),
