@@ -18,7 +18,7 @@ Design: `docs/superpowers/specs/2026-11-27-mcp-server-design.md`. Plan (task det
 
 | ID | Specs | Route | Status | Commit |
 | - | - | - | - | - |
-| T1 composition root out of ui | S1 | delegated (subagent-driven, user choice) | pending | |
+| T1 composition root out of ui | S1 | delegated (subagent-driven, user choice) | done (review clean) | e399c15 |
 | T2 one unit of work + busy timeout | S4 | delegated | pending | |
 | T3 schema 0003 (ai_context, origin) | S6, S8 | delegated | pending | |
 | T4 use cases stamp origin + SetCompanyContext | S6, S8 | delegated | pending | |
