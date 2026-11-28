@@ -8,6 +8,7 @@ from contabilizador.composition import Services
 from contabilizador.mcp_server import texts
 from contabilizador.mcp_server.heartbeat import HeartbeatMiddleware
 from contabilizador.mcp_server.read_tools import register_read_tools
+from contabilizador.mcp_server.write_tools import register_write_tools
 
 SERVER_NAME = "contabilizador-wo"
 
@@ -21,4 +22,5 @@ def build_server(services: Services, *, status_path: Path) -> FastMCP:
         middleware=[HeartbeatMiddleware(status_path)],
     )
     register_read_tools(server, services)
+    register_write_tools(server, services)
     return server

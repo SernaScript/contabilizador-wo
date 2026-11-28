@@ -1,10 +1,11 @@
-"""Tool outputs. Decimals travel as text so no precision is lost on the way."""
+"""Tool inputs and outputs. Decimals travel as text so no precision is lost on the way."""
 
 from datetime import date
 
 from pydantic import BaseModel
 
 from contabilizador.invoices.domain.suggestion import MappingSource
+from contabilizador.mcp_server.effects import EffectKind, EffectTarget
 
 
 class CompanyOut(BaseModel):
@@ -56,3 +57,41 @@ class PendingLinesPage(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class ProductItem(BaseModel):
+    code: str
+    name: str
+
+
+class CostCenterItem(BaseModel):
+    code: str
+    name: str
+
+
+class SupplierItem(BaseModel):
+    nit: str
+    name: str
+    product_codes: list[str]
+    default_product_code: str
+
+
+class LineItem(BaseModel):
+    line_id: int
+    product_code: str
+    cost_center_code: str | None = None
+
+
+class EffectOut(BaseModel):
+    kind: EffectKind
+    target: EffectTarget
+    key: str
+    label: str
+    before: str | None
+    after: str | None
+
+
+class WriteResultOut(BaseModel):
+    applied: bool
+    counts: dict[EffectKind, int]
+    effects: list[EffectOut]

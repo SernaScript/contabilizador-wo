@@ -13,6 +13,7 @@ from contabilizador.invoices.application.list_pending_documents import (
     PendingLine,
 )
 from contabilizador.mcp_server import texts
+from contabilizador.mcp_server.effects import document_label
 from contabilizador.mcp_server.errors import require_company
 from contabilizador.mcp_server.schemas import (
     CodeNameOut,
@@ -136,7 +137,7 @@ def _pending_line(document: PendingDocument, line: PendingLine) -> PendingLineOu
     mapping = line.mapping
     return PendingLineOut(
         line_id=line.stored.id,
-        document=_document_label(parsed.supplier_prefix, parsed.supplier_number),
+        document=document_label(parsed.supplier_prefix, parsed.supplier_number),
         supplier_nit=parsed.supplier_nit,
         supplier_name=parsed.supplier_name,
         issue_date=parsed.issue_date,
@@ -149,8 +150,3 @@ def _pending_line(document: PendingDocument, line: PendingLine) -> PendingLineOu
         source=line.suggestion.source,
         by_assistant=line.suggestion.by_assistant,
     )
-
-
-def _document_label(prefix: str, number: str) -> str:
-    # Mismo formato que la app (ui.formatting.document_label), sin depender del paquete ui
-    return f"{prefix}-{number}" if prefix else number
