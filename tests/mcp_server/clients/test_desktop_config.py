@@ -1,0 +1,176 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from contabilizador.mcp_server.clients.desktop_config import (
+    InvalidDesktopConfigError,
+    connect,
+    desktop_config_path,
+    disconnect,
+    is_configured,
+)
+from contabilizador.mcp_server.clients.launch import LaunchSpec, server_launch_spec
+
+SERVER = "contabilizador-wo"
+SPEC = LaunchSpec(
+    "/usr/bin/python3", ("-m", "contabilizador.mcp_server"), {"CONTABILIZADOR_DATA_DIR": "/datos"}
+)
+ENTRY = {
+    "command": "/usr/bin/python3",
+    "args": ["-m", "contabilizador.mcp_server"],
+    "env": {"CONTABILIZADOR_DATA_DIR": "/datos"},
+}
+OTHER = {"command": "node", "args": ["server.js"], "env": {"TOKEN": "x"}}
+
+
+def config_file(tmp_path: Path) -> Path:
+    return tmp_path / "Claude" / "claude_desktop_config.json"
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def backup_of(path: Path) -> Path:
+    return path.with_name(path.name + ".contabilizador-backup")
+
+
+def assert_refused(cfg: Path, content: bytes) -> None:
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_bytes(content)
+
+    with pytest.raises(InvalidDesktopConfigError) as raised:
+        connect(cfg, SPEC)
+
+    assert raised.value.path == cfg
+    assert cfg.read_bytes() == content
+    assert list(cfg.parent.iterdir()) == [cfg]
+
+
+def test_connect_creates_missing_file(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+
+    connect(cfg, SPEC)
+
+    expected = {"mcpServers": {SERVER: ENTRY}}
+    assert cfg.read_text(encoding="utf-8") == json.dumps(expected, indent=2) + "\n"
+    assert not backup_of(cfg).exists()
+
+
+def test_connect_preserves_other_servers_and_keys(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    write_json(cfg, {"mcpServers": {"other": OTHER}, "theme": "dark"})
+
+    connect(cfg, SPEC)
+
+    assert read_json(cfg) == {"mcpServers": {"other": OTHER, SERVER: ENTRY}, "theme": "dark"}
+    assert sorted(p.name for p in cfg.parent.iterdir()) == [cfg.name, backup_of(cfg).name]
+
+
+@pytest.mark.parametrize("content", [b'{"mcpServers": {', b'\xff{"theme": "dark"}'])
+def test_connect_refuses_invalid_json_without_writing(tmp_path: Path, content: bytes) -> None:
+    assert_refused(config_file(tmp_path), content)
+
+
+def test_connect_refuses_a_root_that_is_not_an_object(tmp_path: Path) -> None:
+    assert_refused(config_file(tmp_path), b'[{"mcpServers": {}}]')
+
+
+def test_connect_refuses_non_object_mcp_servers(tmp_path: Path) -> None:
+    assert_refused(config_file(tmp_path), b'{"mcpServers": []}')
+
+
+def test_connect_accepts_a_bom(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    cfg.write_bytes(b"\xef\xbb\xbf" + json.dumps({"theme": "dark"}).encode("utf-8"))
+
+    connect(cfg, SPEC)
+
+    # json.loads rechaza un BOM: leerlo prueba que el archivo quedó sin él
+    assert read_json(cfg) == {"theme": "dark", "mcpServers": {SERVER: ENTRY}}
+
+
+def test_connect_backs_up_once(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    write_json(cfg, {"theme": "dark"})
+    original = cfg.read_bytes()
+
+    connect(cfg, SPEC)
+    connect(cfg, server_launch_spec(tmp_path / "otra"))
+
+    assert backup_of(cfg).read_bytes() == original
+    assert read_json(cfg)["mcpServers"][SERVER]["env"] == {
+        "CONTABILIZADOR_DATA_DIR": str(tmp_path / "otra")
+    }
+
+
+def test_disconnect_leaves_the_rest_intact(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    write_json(cfg, {"mcpServers": {"other": OTHER, SERVER: ENTRY}, "theme": "dark"})
+
+    disconnect(cfg)
+
+    assert read_json(cfg) == {"mcpServers": {"other": OTHER}, "theme": "dark"}
+
+
+def test_disconnect_of_a_missing_file_does_nothing(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+
+    disconnect(cfg)
+
+    assert not cfg.parent.exists()
+
+
+def test_is_configured_reflects_the_server_entry(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    assert not is_configured(cfg)
+
+    connect(cfg, SPEC)
+    assert is_configured(cfg)
+
+    disconnect(cfg)
+    assert not is_configured(cfg)
+
+    cfg.write_bytes(b"{not json")
+    assert not is_configured(cfg)
+
+
+def test_paths_with_spaces_and_accents_round_trip(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    spec = server_launch_spec(tmp_path / "Contabilidad José Pérez")
+
+    connect(cfg, spec)
+
+    assert read_json(cfg)["mcpServers"][SERVER]["env"] == {
+        "CONTABILIZADOR_DATA_DIR": str(tmp_path / "Contabilidad José Pérez")
+    }
+    # ensure_ascii=False: el nombre queda legible en el archivo
+    assert "Contabilidad José Pérez" in cfg.read_text(encoding="utf-8")
+
+
+def test_desktop_config_path_per_platform(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    roaming = tmp_path / "AppData" / "Roaming"
+    local = tmp_path / "AppData" / "Local"
+    env = {"APPDATA": str(roaming), "LOCALAPPDATA": str(local)}
+    name = "claude_desktop_config.json"
+
+    assert desktop_config_path(platform="darwin", home=home, env={}) == (
+        home / "Library" / "Application Support" / "Claude" / name
+    )
+    assert desktop_config_path(platform="win32", home=home, env=env) == roaming / "Claude" / name
+    assert desktop_config_path(platform="win32", home=home, env={}) is None
+
+    msix = local / "Packages" / "Claude_pzs8sxrjxfjjc" / "LocalCache" / "Roaming" / "Claude"
+    msix.mkdir(parents=True)
+    assert desktop_config_path(platform="win32", home=home, env=env) == msix / name
+
+    assert desktop_config_path(platform="linux", home=home, env=env) is None
