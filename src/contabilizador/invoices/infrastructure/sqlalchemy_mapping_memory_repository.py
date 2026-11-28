@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from contabilizador.invoices.domain.mapping import LineMapping, MappingKey
 from contabilizador.invoices.infrastructure.orm import MappingMemoryRow
 from contabilizador.shared.db import read_session, write_session
+from contabilizador.shared.origin import ChangeOrigin
 
 
 class SqlAlchemyMappingMemoryRepository:
@@ -54,10 +55,11 @@ class SqlAlchemyMappingMemoryRepository:
                 session.add(row)
             row.product_code = mapping.product_code
             row.cost_center_code = mapping.cost_center_code
+            row.origin = mapping.origin.value
 
 
 def _to_mapping(row: MappingMemoryRow) -> LineMapping:
-    return LineMapping(row.product_code, row.cost_center_code)
+    return LineMapping(row.product_code, row.cost_center_code, ChangeOrigin(row.origin))
 
 
 def _select_key(key: MappingKey) -> Select[MappingMemoryRow]:

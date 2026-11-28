@@ -6,6 +6,7 @@ from contabilizador.invoices.infrastructure.sqlalchemy_mapping_memory_repository
     SqlAlchemyMappingMemoryRepository,
 )
 from contabilizador.shared.db import SqlAlchemyUnitOfWork
+from contabilizador.shared.origin import ChangeOrigin
 from tests.invoices.query_counter import count_queries
 
 
@@ -94,3 +95,13 @@ def test_get_many_uses_one_query_for_any_number_of_keys(
 
     assert set(found) == set(keys[::2])
     assert counter.count == 1
+
+
+def test_remember_keeps_the_origin(memory: SqlAlchemyMappingMemoryRepository) -> None:
+    memory.remember(KEY, LineMapping("P-01", None, origin=ChangeOrigin.ASSISTANT))
+    got = memory.get(KEY)
+    assert got is not None and got.origin is ChangeOrigin.ASSISTANT
+    assert memory.get_many(1, [KEY])[KEY].origin is ChangeOrigin.ASSISTANT
+    memory.remember(KEY, LineMapping("P-02", None))
+    got = memory.get(KEY)
+    assert got is not None and got.origin is ChangeOrigin.USER

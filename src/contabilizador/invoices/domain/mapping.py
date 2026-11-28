@@ -1,6 +1,8 @@
 """Line mapping memory: remembers product and cost center per supplier item."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from contabilizador.shared.origin import ChangeOrigin
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,3 +24,5 @@ class LineMapping:
 
     product_code: str
     cost_center_code: str | None
+    # Fuera de igualdad y hash: el mismo mapeo es igual sin importar quien lo hizo
+    origin: ChangeOrigin = field(default=ChangeOrigin.USER, compare=False)

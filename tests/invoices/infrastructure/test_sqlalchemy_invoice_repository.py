@@ -12,6 +12,7 @@ from contabilizador.invoices.infrastructure.sqlalchemy_invoice_repository import
     SqlAlchemyInvoiceRepository,
 )
 from contabilizador.shared.db import SqlAlchemyUnitOfWork
+from contabilizador.shared.origin import ChangeOrigin
 from tests.invoices.factories import make_document
 from tests.invoices.query_counter import count_queries
 
@@ -115,6 +116,25 @@ def test_assign_line_and_get_by_line(repo: SqlAlchemyInvoiceRepository) -> None:
     repo.assign_line(line_id, None)
     cleared = repo.get(1, invoice_id)
     assert cleared is not None and cleared.lines[1].assigned is None
+
+
+def test_assign_line_keeps_the_origin(repo: SqlAlchemyInvoiceRepository) -> None:
+    invoice_id = repo.add(1, make_document())
+    stored = repo.get(1, invoice_id)
+    assert stored is not None
+    line_id = stored.lines[0].id
+    repo.assign_line(line_id, LineMapping("P-01", None, origin=ChangeOrigin.ASSISTANT))
+    reloaded = repo.get(1, invoice_id)
+    assert reloaded is not None
+    assigned = reloaded.lines[0].assigned
+    assert assigned is not None and assigned.origin is ChangeOrigin.ASSISTANT
+
+    repo.assign_line(line_id, None)
+    repo.assign_line(line_id, LineMapping("P-02", None))
+    reloaded = repo.get(1, invoice_id)
+    assert reloaded is not None
+    assigned = reloaded.lines[0].assigned
+    assert assigned is not None and assigned.origin is ChangeOrigin.USER
 
 
 def test_assign_line_without_cost_center(repo: SqlAlchemyInvoiceRepository) -> None:

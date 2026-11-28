@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from sqlalchemy.orm import Session, sessionmaker
 
 from contabilizador.companies.domain.company import Company
@@ -44,3 +46,12 @@ def test_delete_removes_company(session_factory: sessionmaker[Session]) -> None:
     assert saved.id is not None
     repo.delete(saved.id)
     assert repo.get(saved.id) is None
+
+
+def test_save_keeps_the_ai_context(session_factory: sessionmaker[Session]) -> None:
+    repo = SqlAlchemyCompanyRepository(session_factory)
+    saved = repo.save(replace(_company(), ai_context="Compra papel"))
+    assert saved.id is not None
+    fetched = repo.get(saved.id)
+    assert fetched is not None and fetched.ai_context == "Compra papel"
+    assert _company().ai_context == ""

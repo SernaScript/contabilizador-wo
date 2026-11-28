@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from contabilizador.shared.db import read_session, write_session
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
 from contabilizador.suppliers.infrastructure.orm import SupplierConfigModel, SupplierProductModel
 
@@ -15,6 +16,7 @@ def _to_domain(model: SupplierConfigModel) -> SupplierConfig:
         name=model.name,
         product_codes=tuple(p.product_code for p in model.products),
         default_product_code=model.default_product_code,
+        origin=ChangeOrigin(model.origin),
     )
 
 
@@ -51,6 +53,7 @@ class SqlAlchemySupplierConfigRepository:
                 session.add(model)
             model.name = config.name
             model.default_product_code = config.default_product_code
+            model.origin = config.origin.value
             # Reemplazo completo de la lista de productos
             model.products.clear()
             session.flush()

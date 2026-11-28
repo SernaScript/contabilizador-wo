@@ -17,6 +17,7 @@ class SupplierConfigModel(Base):
     nit: Mapped[str] = mapped_column(String(20))
     name: Mapped[str] = mapped_column(String(300))
     default_product_code: Mapped[str] = mapped_column(String(100))
+    origin: Mapped[str] = mapped_column(String(20), server_default="user")
     products: Mapped[list["SupplierProductModel"]] = relationship(
         cascade="all, delete-orphan",
         order_by="SupplierProductModel.position",

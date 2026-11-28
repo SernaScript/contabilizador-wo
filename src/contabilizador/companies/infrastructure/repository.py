@@ -16,6 +16,7 @@ def _to_domain(model: CompanyModel) -> Company:
         warehouse=model.warehouse,
         unit=model.unit,
         payment_form=model.payment_form,
+        ai_context=model.ai_context,
     )
 
 
@@ -44,6 +45,7 @@ class SqlAlchemyCompanyRepository:
             model.warehouse = company.warehouse
             model.unit = company.unit
             model.payment_form = company.payment_form
+            model.ai_context = company.ai_context
             session.flush()  # asigna el id antes de devolver la entidad
             return _to_domain(model)
 
