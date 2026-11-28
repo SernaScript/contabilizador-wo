@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -17,6 +18,7 @@ from contabilizador.exports.domain.readiness import Readiness
 from contabilizador.invoices.domain.document import DocumentKind
 from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.invoices.domain.status import InvoiceStatus
+from contabilizador.shared.origin import ChangeOrigin
 from tests.exports.application.builders import (
     COMPANY_ID,
     FC,
@@ -194,3 +196,22 @@ def test_export_of_the_previewed_subset_matches_the_preview() -> None:
 
     assert {d.cufe for d in batch.documents} == set(preview.exportable_cufes)
     assert batch.ranges == preview.plan.ranges
+
+
+def test_preview_counts_assistant_lines_of_exportable_documents_only() -> None:
+    ai = LineMapping("513515", "CC1", origin=ChangeOrigin.ASSISTANT)
+    h = harness(
+        replace(candidate("ready"), assistant_line_count=1),
+        replace(candidate("also-ready", mapping=ai), assistant_line_count=2),
+        replace(candidate("exported", status=InvoiceStatus.EXPORTED), assistant_line_count=5),
+    )
+
+    preview = preview_use_case(h).execute(COMPANY_ID, ["ready", "also-ready", "exported", "gone"])
+
+    assert preview.exportable_cufes == ("ready", "also-ready")
+    assert preview.assistant_lines == 3
+
+
+def test_preview_without_assistant_lines_counts_zero() -> None:
+    preview = preview_use_case(harness(candidate("ready"))).execute(COMPANY_ID, ["ready"])
+    assert preview.assistant_lines == 0

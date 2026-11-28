@@ -33,6 +33,7 @@ class ExportPreview:
         mismatch among them needs ``confirm_totals_mismatch``.
     counts: exportable documents per type.
     mismatches: exportable documents whose totals differ from the XML.
+    assistant_lines: lines of the exportable documents whose mapping the assistant produced.
     """
 
     documents: tuple[DocumentAssessment, ...]
@@ -40,6 +41,7 @@ class ExportPreview:
     exportable_cufes: tuple[str, ...]
     counts: Mapping[DocumentType, int]
     mismatches: tuple[TotalsMismatch, ...]
+    assistant_lines: int = 0
 
     def assessment(self, cufe: str) -> DocumentAssessment | None:
         return next((d for d in self.documents if d.cufe == cufe), None)
@@ -106,10 +108,16 @@ class PreviewExport:
         )
         exportable = selection.exportable
         counts = dict(Counter(d.document_type for d in exportable if d.document_type))
+        exportable_cufes = {d.cufe for d in exportable}
         return ExportPreview(
             documents=selection.documents,
             plan=self._planner.execute(company_id, counts, start_numbers),
             exportable_cufes=tuple(d.cufe for d in exportable),
             counts=counts,
             mismatches=selection.mismatches,
+            assistant_lines=sum(
+                c.assistant_line_count
+                for c in selection.candidates
+                if c.document.cufe in exportable_cufes
+            ),
         )

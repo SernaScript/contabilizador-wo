@@ -38,6 +38,7 @@ class InvoiceExportCandidateSource:
                 invoice.document,
                 invoice.status,
                 tuple(suggestions[line.id].mapping for line in invoice.lines),
+                sum(suggestions[line.id].by_assistant for line in invoice.lines),
             )
             for cufe in requested
             if (invoice := by_cufe.get(cufe)) is not None
