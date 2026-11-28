@@ -5,6 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import Client, FastMCP
+from fastmcp.skills.client import SkillsClientExtension
+from fastmcp.skills.models import MCPSkill
+from fastmcp.skills.skill import Skill
 from mcp_types import Implementation, Tool, ToolAnnotations
 
 from contabilizador.composition import Services
@@ -66,3 +69,24 @@ def assign_line(
     origin: ChangeOrigin = ChangeOrigin.USER,
 ) -> None:
     services.assign_mapping.execute(company_id, [LineAssignment(line, mapping)], origin=origin)
+
+
+def list_skills(server: FastMCP) -> list[MCPSkill]:
+    async def run() -> list[MCPSkill]:
+        async with Client(server, extensions=[SkillsClientExtension()]) as client:
+            return await client.list_skills()
+
+    return asyncio.run(run())
+
+
+def read_skills(server: FastMCP) -> dict[str, Skill]:
+    """Downloads every skill with its integrity checks (size and digest per file)."""
+
+    async def run() -> dict[str, Skill]:
+        async with Client(server, extensions=[SkillsClientExtension()]) as client:
+            return {
+                s.frontmatter.name: await client.read_skill(s.uri)
+                for s in await client.list_skills()
+            }
+
+    return asyncio.run(run())

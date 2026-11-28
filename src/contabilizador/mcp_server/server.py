@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from fastmcp import FastMCP
+from fastmcp.skills.provider import SkillsDirectoryProvider
 
 from contabilizador.composition import Services
 from contabilizador.mcp_server import texts
@@ -11,6 +12,7 @@ from contabilizador.mcp_server.read_tools import register_read_tools
 from contabilizador.mcp_server.write_tools import register_write_tools
 
 SERVER_NAME = "contabilizador-wo"
+SKILLS_DIR = Path(__file__).parent / "skills"
 
 
 def build_server(services: Services, *, status_path: Path) -> FastMCP:
@@ -23,4 +25,5 @@ def build_server(services: Services, *, status_path: Path) -> FastMCP:
     )
     register_read_tools(server, services)
     register_write_tools(server, services)
+    server.add_provider(SkillsDirectoryProvider(SKILLS_DIR))
     return server
