@@ -1,4 +1,5 @@
 import re
+import sqlite3
 from collections.abc import Callable
 from typing import Any
 
@@ -6,11 +7,13 @@ import pytest
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from mcp_types import ToolAnnotations
+from sqlalchemy import event
 
+from contabilizador.catalog.domain.catalog import Product
 from contabilizador.composition import Services
 from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.invoices.domain.status import InvoiceStatus
-from contabilizador.mcp_server.batch import run_batch
+from contabilizador.mcp_server import batch, validation
 from contabilizador.mcp_server.validation import MAX_BATCH_ITEMS
 from contabilizador.shared.origin import ChangeOrigin
 from tests.mcp_server.support import (
@@ -37,6 +40,10 @@ APPROVAL = (
     "la conversación. Antes, ejecútala con dry_run=true y muestra el efecto completo."
 )
 REJECTED = "No se aplicó ningún cambio. Elementos con problemas:"
+NOT_WRITTEN = (
+    "no se pudo escribir, quizá porque los datos cambiaron después de validar el lote. "
+    "Vuelve a ejecutarlo con dry_run=true."
+)
 MAIN_SUPPLIER = "900123456"  # 7 lineas pendientes; RESMA aparece en FEV-1001 y en NC-125
 SUPPLIER_NAME = "COMERCIALIZADORA EJEMPLO S.A.S."
 RESMA = "RESMA PAPEL CARTA 75G"
@@ -495,8 +502,9 @@ def test_renaming_a_cost_center_lists_lines_that_use_it(
             "before": "Administracion",
             "after": "Gerencia",
         },
+        # La asignacion sigue siendo P1 / CC1: renombrar no la reemplaza
         {
-            "kind": "overwrite_assignment",
+            "kind": "change",
             "target": "line",
             "key": str(resma),
             "label": f"FEV-1001 · {RESMA}",
@@ -512,7 +520,6 @@ def test_renaming_a_cost_center_lists_lines_that_use_it(
             "after": after,
         },
     ]
-    assert services.cost_centers.get(seeded, "CC1") is not None
     assert [center.name for center in services.list_cost_centers.execute(seeded)] == [
         "Administracion"
     ]
@@ -555,19 +562,111 @@ def test_set_company_context_rejects_text_over_the_limit(server: FastMCP, compan
     )
 
 
-def test_a_failure_while_applying_rolls_back_the_whole_batch(
-    services: Services, company_id: int
+def test_an_error_while_applying_names_the_item_and_rolls_back(
+    server: FastMCP, services: Services, company_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def apply() -> None:
-        services.save_product.execute(company_id, "P1", "Papel")
-        services.save_product.execute(company_id, "P2", " ")  # ValueError del dominio
+    save = services.save_product.execute
 
-    with pytest.raises(ToolError) as error:
-        run_batch(services, company_id, apply, dry_run=False)
+    def fail_on_p2(company: int, code: str, name: str) -> Product:
+        if code == "P2":
+            raise ValueError("name is required")  # como el dominio, despues de validar
+        return save(company, code, name)
 
-    assert str(error.value) == (
-        "No se aplicó ningún cambio: el lote falló al escribirse, quizá porque los datos "
-        "cambiaron después de validarlo. "
-        "Vuelve a ejecutarlo con dry_run=true."
+    monkeypatch.setattr(services.save_product, "execute", fail_on_p2)
+    items = [{"code": "P1", "name": "Papel"}, {"code": "P2", "name": "Aseo"}]
+
+    message = rejection(server, "save_products", company_id, items=items)
+
+    assert message == f"{REJECTED}\n- #2 (P2): {NOT_WRITTEN}"
+    # P1 se escribio dentro de la transaccion y se deshizo con el resto
+    assert services.list_products.execute(company_id) == []
+
+
+def test_assign_lines_names_lines_exported_after_validation(
+    server: FastMCP, services: Services, seeded: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    catalog(services, seeded)
+    resma = line_id(services, seeded, "1001")
+    service_line = line_id(services, seeded, "2045")
+    cufe = cufe_of(services, seeded, "1001")
+    validate = validation.validate_assign_lines
+
+    def validate_then_export(*args: Any) -> list[validation.ItemError]:
+        errors = validate(*args)
+        # La app exporta el documento entre la validacion y la escritura
+        services.invoices.set_status(seeded, [cufe], InvoiceStatus.EXPORTED)
+        return errors
+
+    monkeypatch.setattr(validation, "validate_assign_lines", validate_then_export)
+    items = [
+        {"line_id": service_line, "product_code": "P1"},
+        {"line_id": resma, "product_code": "P1"},
+    ]
+
+    message = rejection(server, "assign_lines", seeded, items=items)
+
+    assert message == (
+        f"{REJECTED}\n- #2 ({resma}): su documento FEV-1001 ya se exportó y no se puede modificar."
+    )
+    assert pending_lines(server, seeded)[service_line]["source"] == "none"
+
+
+def test_assign_lines_names_a_line_missing_at_write_time(
+    server: FastMCP, services: Services, seeded: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    catalog(services, seeded)
+    service_line = line_id(services, seeded, "2045")
+    monkeypatch.setattr(validation, "validate_assign_lines", lambda *_: [])
+    items = [
+        {"line_id": service_line, "product_code": "P1"},
+        {"line_id": 9999, "product_code": "P1"},
+    ]
+
+    message = rejection(server, "assign_lines", seeded, items=items)
+
+    assert message == f"{REJECTED}\n- #2 (9999): la línea no existe en esta empresa."
+    assert pending_lines(server, seeded)[service_line]["source"] == "none"
+
+
+def test_an_error_after_applying_is_not_reported_as_a_data_change(
+    server: FastMCP, services: Services, company_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken_diff(*_: Any) -> list[Any]:
+        raise ValueError("bug in the diff")
+
+    monkeypatch.setattr(batch, "diff_snapshots", broken_diff)
+
+    message = rejection(
+        server, "save_products", company_id, items=[{"code": "P1", "name": "Papel"}]
+    )
+
+    # Un error de programacion queda enmascarado por FastMCP, no disfrazado
+    assert message == "Error calling tool 'save_products'"
+    assert services.list_products.execute(company_id) == []
+
+
+def _short_busy_timeout(dbapi_connection: Any, _record: Any) -> None:
+    dbapi_connection.execute("PRAGMA busy_timeout=50")
+
+
+def test_a_locked_database_is_a_spanish_tool_error(
+    server: FastMCP, services: Services, company_id: int
+) -> None:
+    # Se espera 50 ms en vez de los 5 s de la app; las conexiones nuevas toman el valor
+    event.listen(services.engine, "connect", _short_busy_timeout)
+    services.engine.dispose()
+    app = sqlite3.connect(services.db_path, isolation_level=None)
+    try:
+        app.execute("BEGIN IMMEDIATE")  # la app tiene el lock de escritura
+        message = rejection(
+            server, "save_products", company_id, items=[{"code": "P1", "name": "Papel"}]
+        )
+    finally:
+        app.execute("ROLLBACK")
+        app.close()
+
+    assert message == (
+        "La base de datos está ocupada por la aplicación. No se aplicó ningún cambio; "
+        "intenta de nuevo en unos segundos."
     )
     assert services.list_products.execute(company_id) == []

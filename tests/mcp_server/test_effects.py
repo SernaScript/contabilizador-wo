@@ -175,6 +175,22 @@ def test_line_whose_cost_center_name_differs_is_reported() -> None:
     ]
 
 
+def test_assigned_line_whose_cost_center_is_renamed_is_a_change() -> None:
+    # Misma asignacion (P1 / CC1): solo cambia el nombre exportado, no se reemplaza
+    before = replace(EMPTY, lines={6: line("P1", "CC1", "Ventas", assigned=True)})
+    after = replace(EMPTY, lines={6: line("P1", "CC1", "Comercial", assigned=True)})
+    assert diff_snapshots(before, after) == [
+        Effect(
+            "change",
+            "line",
+            "6",
+            LABEL,
+            "producto P1, centro de costo CC1 (Ventas)",
+            "producto P1, centro de costo CC1 (Comercial)",
+        )
+    ]
+
+
 def test_context_written_from_empty_is_new() -> None:
     after = replace(EMPTY, ai_context="Compra papelería.")
     assert diff_snapshots(EMPTY, after) == [

@@ -60,8 +60,8 @@ APPROVAL_REQUIRED = (
 _WRITE_RESULT = (
     "Valida todo antes de escribir y aplica todo o nada. Devuelve applied, counts y effects: "
     "cada cambio con su valor before y after, incluidas las líneas pendientes que cambian como "
-    "consecuencia. kind es new, change, remove u overwrite_assignment (la línea ya tenía una "
-    "asignación explícita que cambia). "
+    "consecuencia. kind es new, change, remove u overwrite_assignment (una línea que ya tenía "
+    "una asignación explícita recibe otra distinta). "
 )
 _BATCH = "Recibe un lote de hasta 200 elementos; si uno tiene un problema, no se aplica ninguno. "
 SAVE_PRODUCTS = (
@@ -110,9 +110,13 @@ EMPTY_BATCH = "No se aplicó ningún cambio: el lote no tiene elementos."
 BATCH_TOO_LARGE = (
     "No se aplicó ningún cambio: el lote tiene {count} elementos y el máximo es {limit}."
 )
-BATCH_NOT_APPLIED = (
-    "No se aplicó ningún cambio: el lote falló al escribirse, quizá porque los datos cambiaron "
-    "después de validarlo. Vuelve a ejecutarlo con dry_run=true."
+ITEM_NOT_WRITTEN = (
+    "no se pudo escribir, quizá porque los datos cambiaron después de validar el lote. "
+    "Vuelve a ejecutarlo con dry_run=true."
+)
+DATABASE_LOCKED = (
+    "La base de datos está ocupada por la aplicación. No se aplicó ningún cambio; "
+    "intenta de nuevo en unos segundos."
 )
 DUPLICATE_ITEM = "aparece más de una vez en el lote."
 BLANK_CODE = "el código está vacío."

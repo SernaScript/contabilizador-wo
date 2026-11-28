@@ -157,7 +157,8 @@ def _line_effects(
             continue
         if not _has_mapping(old):
             kind: EffectKind = "new"
-        elif old.assigned:
+        elif old.assigned and _codes(old) != _codes(state):
+            # Recibe otra asignacion; un renombre del centro de costo es solo un cambio
             kind = "overwrite_assignment"
         else:
             kind = "change"
@@ -174,6 +175,10 @@ def _context_effects(before: str, after: str) -> Iterator[Effect]:
 def _exported_values(state: LineState) -> tuple[str | None, str | None, str]:
     # El centro de costo se exporta por nombre: renombrarlo cambia la linea
     return (state.product_code, state.cost_center_code, state.cost_center_name)
+
+
+def _codes(state: LineState) -> tuple[str | None, str | None]:
+    return (state.product_code, state.cost_center_code)
 
 
 def _has_mapping(state: LineState) -> bool:

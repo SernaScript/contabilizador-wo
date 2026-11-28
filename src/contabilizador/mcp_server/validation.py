@@ -5,13 +5,16 @@ the assistant a Spanish list of every problem in the batch at once.
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from fastmcp.exceptions import ToolError
 
 from contabilizador.companies.application.use_cases import MAX_AI_CONTEXT_CHARS
 from contabilizador.composition import Services
+from contabilizador.invoices.application.errors import DocumentNotEditableError, LineNotFoundError
+from contabilizador.invoices.domain.stored import StoredInvoice
 from contabilizador.mcp_server import texts
 from contabilizador.mcp_server.effects import CONTEXT_KEY, document_label
 from contabilizador.mcp_server.schemas import CostCenterItem, LineItem, ProductItem, SupplierItem
@@ -29,10 +32,45 @@ class ItemError:
 
 
 def raise_if_invalid(errors: Sequence[ItemError]) -> None:
-    if not errors:
-        return
+    if errors:
+        raise invalid_batch(errors)
+
+
+def invalid_batch(errors: Sequence[ItemError]) -> ToolError:
     problems = [_problem(error) for error in sorted(errors, key=lambda error: error.number)]
-    raise ToolError("\n".join([texts.BATCH_REJECTED, *problems]))
+    return ToolError("\n".join([texts.BATCH_REJECTED, *problems]))
+
+
+@contextmanager
+def writing_item(number: int, key: str) -> Iterator[None]:
+    """A use-case error while writing one item (validation passed, so the data changed
+    meanwhile) becomes the batch error naming that item."""
+    try:
+        yield
+    except (ValueError, LookupError) as error:
+        raise invalid_batch([ItemError(number, key, texts.ITEM_NOT_WRITTEN)]) from error
+
+
+def assignment_errors(
+    services: Services,
+    company_id: int,
+    items: Sequence[LineItem],
+    error: LineNotFoundError | DocumentNotEditableError,
+) -> list[ItemError]:
+    """Items an ``AssignLineMapping`` error points at: it carries the line id or the CUFE."""
+    culprit = error.args[0]
+    if isinstance(error, LineNotFoundError):
+        return [
+            ItemError(number, str(item.line_id), texts.LINE_NOT_FOUND)
+            for number, item in enumerate(items, start=1)
+            if item.line_id == culprit
+        ]
+    errors: list[ItemError] = []
+    for number, item in enumerate(items, start=1):
+        invoice = services.invoices.get_by_line(company_id, item.line_id)
+        if invoice is not None and invoice.document.cufe == culprit:
+            errors.append(ItemError(number, str(item.line_id), _not_editable(invoice)))
+    return errors
 
 
 def validate_save_products(
@@ -84,11 +122,7 @@ def validate_assign_lines(
         if invoice is None:
             errors.append(ItemError(number, key, texts.LINE_NOT_FOUND))
         elif not invoice.is_editable:
-            parsed = invoice.document
-            document = document_label(parsed.supplier_prefix, parsed.supplier_number)
-            errors.append(
-                ItemError(number, key, texts.DOCUMENT_NOT_EDITABLE.format(document=document))
-            )
+            errors.append(ItemError(number, key, _not_editable(invoice)))
         product = item.product_code.strip()
         if product not in products:
             errors.append(ItemError(number, key, texts.PRODUCT_NOT_FOUND.format(code=product)))
@@ -128,6 +162,12 @@ def _validate_code_names(items: Sequence[ProductItem | CostCenterItem]) -> list[
         if not item.name.strip():
             errors.append(ItemError(number, code, texts.BLANK_NAME))
     return errors
+
+
+def _not_editable(invoice: StoredInvoice) -> str:
+    parsed = invoice.document
+    document = document_label(parsed.supplier_prefix, parsed.supplier_number)
+    return texts.DOCUMENT_NOT_EDITABLE.format(document=document)
 
 
 def _check_size(items: Sequence[object]) -> None:
