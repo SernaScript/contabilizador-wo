@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -262,8 +262,7 @@ class MainWindow(QMainWindow):
         from_sidebar = focused is not None and self.sidebar.isAncestorOf(focused)
         if key == PAGE_ONBOARDING:
             self._sync_onboarding()
-        if key == PAGE_ASSISTANT:
-            self.assistant_page.refresh()  # el estado de los clientes cambia fuera de la app
+        self._refresh_page(key)
         self.stack.setCurrentWidget(self._pages[key])
         self.sidebar.set_active(key if key in actions.PAGE_ORDER else None)
         self._sync_toast_offset()
@@ -271,6 +270,14 @@ class MainWindow(QMainWindow):
         # entra al contenido de la pagina (y no al primer boton que encuentre Qt)
         if not from_sidebar:
             self._focus_content()
+
+    def _refresh_page(self, key: str) -> None:
+        """Reads a page again: the assistant (another process) writes to the same database, and
+        the clients' state changes outside the app. Pages keep what the person is typing."""
+        if key == PAGE_ASSISTANT or (key != PAGE_ONBOARDING and self._company_id is not None):
+            refresh = getattr(self._pages[key], "refresh", None)
+            if callable(refresh):
+                refresh()
 
     def _explain_needs_company(self) -> None:
         self.onboarding_page.explain_needs_company()
@@ -536,6 +543,17 @@ class MainWindow(QMainWindow):
         geometry = self._settings.window_geometry
         if geometry is None or not self.restoreGeometry(geometry):
             self.resize(DEFAULT_SIZE)
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt API
+        super().changeEvent(event)
+        # Volver a la ventana tras trabajar con el asistente: lo que ve la persona es lo de ahora
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            current = self.current_page()
+            if current == PAGE_ONBOARDING:
+                if self._company_id is not None:
+                    self.onboarding_page.refresh()
+            elif current is not None:
+                self._refresh_page(current)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt API
         self._settings.window_geometry = self.saveGeometry()

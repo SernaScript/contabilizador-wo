@@ -7,9 +7,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent, QKeySequence
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QApplication, QLabel
 
 from contabilizador.composition import build_services
 from contabilizador.invoices.domain.status import InvoiceStatus
@@ -587,6 +587,88 @@ def test_the_checklist_reads_its_progress_only_while_it_is_on_screen(
 
     window.company_switcher.set_current(first)
     assert checklist_reads() == [second, second, first]
+
+
+# --- datos frescos tras un cambio externo (el asistente escribe en la misma base) ------------
+
+
+def _activate(window: MainWindow, monkeypatch: pytest.MonkeyPatch, *, active: bool = True) -> None:
+    monkeypatch.setattr(window, "isActiveWindow", lambda: active)
+    QApplication.sendEvent(window, QEvent(QEvent.Type.ActivationChange))
+
+
+def test_activating_the_window_refreshes_the_current_page(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    window.navigate("suppliers")
+    calls = _spy(monkeypatch, window.suppliers_page, "refresh")
+    others = _spy(monkeypatch, window.catalogs_page, "refresh")
+
+    _activate(window, monkeypatch)
+
+    assert len(calls) == 1
+    assert others == []
+
+
+def test_deactivating_the_window_does_not_refresh(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    window.navigate("suppliers")
+    calls = _spy(monkeypatch, window.suppliers_page, "refresh")
+
+    _activate(window, monkeypatch, active=False)
+
+    assert calls == []
+
+
+def test_activating_without_a_company_refreshes_nothing(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = shell.build(qtbot)
+    calls = _spy(monkeypatch, window.onboarding_page, "refresh")
+
+    _activate(window, monkeypatch)
+
+    assert calls == []
+
+
+def test_showing_a_page_refreshes_it(qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    catalogs = _spy(monkeypatch, window.catalogs_page, "refresh")
+    assistant = _spy(monkeypatch, window.assistant_page, "refresh")
+
+    window.navigate("catalogs")
+    window.navigate("assistant")
+
+    assert len(catalogs) == 1
+    assert len(assistant) == 1
+
+
+def test_data_written_by_another_process_appears_after_activation(
+    qtbot, shell: Shell, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    company_id = shell.company()
+    window = shell.build(qtbot)
+    window.navigate("catalogs")
+    model = window.catalogs_page.view.model
+    assert model.total_count() == 0
+    # Otro proceso (el servidor MCP) abre la misma base y guarda un producto
+    other = build_services(tmp_path / "app.db")
+    try:
+        other.save_product.execute(company_id, "P9", "Producto nuevo")
+    finally:
+        other.close()
+
+    _activate(window, monkeypatch)
+
+    assert model.total_count() == 1
+    assert model.row_at(0) is not None
+    assert model.row_at(0).code == "P9"  # type: ignore[union-attr]
 
 
 def test_the_window_works_with_the_background_runner(
