@@ -146,6 +146,91 @@ def test_disconnect_code_runs_the_connector(build_page, claude_code: FakeClaudeC
     assert page.view.code_row.status_label.text() == strings.ASSISTANT_NOT_CONFIGURED
 
 
+def test_refresh_asks_the_claude_code_cli_only_on_the_first_load(
+    build_page, desktop_path, claude_code: FakeClaudeCode, services
+) -> None:
+    page = build_page()
+    page.refresh()
+    assert claude_code.checks == 1
+
+    # Activacion o mostrar la pagina: relee Desktop y el estado, no el CLI
+    claude_code.configured = True
+    _write_config(desktop_path, json.dumps({"mcpServers": {SERVER_NAME: {"command": "x"}}}))
+    write_status(
+        services.db_path.parent / STATUS_FILENAME,
+        ConnectionStatus("claude-code", "2.1.0", datetime.now(UTC)),
+    )
+    page.refresh()
+    page.refresh()
+
+    assert claude_code.checks == 1
+    assert page.view.code_row.status_label.text() == strings.ASSISTANT_NOT_CONFIGURED
+    assert page.view.desktop_row.status_label.text() == strings.ASSISTANT_CONFIGURED
+    assert page.view.last_connection_label.text().startswith("Última conexión: claude-code")
+
+
+def test_connect_and_disconnect_code_ask_the_cli_again(
+    build_page, claude_code: FakeClaudeCode
+) -> None:
+    page = build_page()
+    page.refresh()
+
+    page.view.code_row.button.click()
+    assert claude_code.checks == 2
+    page.refresh()
+    assert claude_code.checks == 2
+
+    page.view.code_row.button.click()
+    assert claude_code.checks == 3
+    assert page.view.code_row.status_label.text() == strings.ASSISTANT_NOT_CONFIGURED
+
+
+def test_a_failed_code_change_asks_the_cli_again(
+    build_page, claude_code: FakeClaudeCode, presenter
+) -> None:
+    from contabilizador.mcp_server.clients.claude_code import ClaudeCodeError
+
+    def fail(_spec) -> None:
+        claude_code.configured = True  # el CLI alcanzó a escribir antes de fallar
+        raise ClaudeCodeError("boom")
+
+    claude_code.connect = fail  # type: ignore[method-assign]
+    page = build_page()
+    page.refresh()
+
+    page.view.code_row.button.click()
+
+    assert claude_code.checks == 2
+    assert page.view.code_row.status_label.text() == strings.ASSISTANT_CONFIGURED
+
+
+def test_a_desktop_change_does_not_ask_the_claude_code_cli(
+    build_page, claude_code: FakeClaudeCode
+) -> None:
+    page = build_page()
+    page.refresh()
+
+    page.view.desktop_row.button.click()
+
+    assert claude_code.checks == 1
+
+
+def test_a_refresh_during_a_code_change_does_not_keep_the_old_cli_state(
+    build_page, deferred, claude_code: FakeClaudeCode
+) -> None:
+    page = build_page(deferred)
+    page.refresh()
+    deferred.run(0)  # primera carga: no configurado
+
+    page.view.code_row.button.click()  # conectar, en cola
+    deferred.run(0)  # conecta y pide una lectura completa
+    page.refresh()  # activacion antes de que termine esa lectura
+    deferred.run(1)
+    deferred.run(0)
+
+    assert page.view.code_row.status_label.text() == strings.ASSISTANT_CONFIGURED
+
+
 def test_claude_code_failure_goes_to_the_presenter(
     build_page, claude_code: FakeClaudeCode, presenter
 ) -> None:

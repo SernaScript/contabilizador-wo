@@ -29,11 +29,14 @@ class FakeClaudeCode(ClaudeCodeConnector):
         self.configured = configured
         self.connected_with: list[LaunchSpec] = []
         self.disconnects = 0
+        # Veces que se preguntó al CLI (``claude mcp get`` arranca el servidor para revisarlo)
+        self.checks = 0
 
     def available(self) -> bool:
         return self.present
 
     def is_configured(self) -> bool:
+        self.checks += 1
         return self.configured
 
     def connect(self, spec: LaunchSpec) -> None:

@@ -167,9 +167,11 @@ confusion with the SDK package.
   core rules, so a client that does not load skills still gets them: confirm the company
   first, read its context, never write without an explicit yes to a shown proposal, never
   invent catalog codes.
-- **On initialize**, the server records the client name/version (`clientInfo`) and a UTC
-  timestamp in `mcp_status.json` in the data dir. That file is what lets the app show a
-  real "last connection" (see §5).
+- **On the first tool call** (`tools/call`) of each process, the server records the client
+  name/version (`clientInfo`) and a UTC timestamp in `mcp_status.json` in the data dir.
+  That file is what lets the app show a real "last connection" (see §5). Listings and
+  health checks (`claude mcp get`) never record one, and neither does the app's own
+  verification, which connects as `contabilizador-wo-verify` (ruling R17).
 
 **Read tools** (`readOnlyHint: true`):
 

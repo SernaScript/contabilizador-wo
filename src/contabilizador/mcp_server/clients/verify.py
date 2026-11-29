@@ -11,8 +11,10 @@ from enum import StrEnum
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 from fastmcp.skills.client import SkillsClientExtension
+from mcp_types import Implementation
 
 from contabilizador.mcp_server.clients.launch import LaunchSpec
+from contabilizador.mcp_server.identity import VERIFY_CLIENT_NAME, app_version
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +76,11 @@ def run_verification(spec: LaunchSpec, *, timeout: float = 20.0) -> VerifyReport
 
 async def _run_checks(transport: StdioTransport, timeout: float, passed: list[CheckResult]) -> None:
     """Appends each check as it passes, so a failure belongs to the next one."""
-    async with Client(transport, timeout=timeout, extensions=[SkillsClientExtension()]) as client:
+    # Se presenta con su propio nombre para que el latido no la tome por un cliente real
+    client_info = Implementation(name=VERIFY_CLIENT_NAME, version=app_version())
+    async with Client(
+        transport, timeout=timeout, client_info=client_info, extensions=[SkillsClientExtension()]
+    ) as client:
         passed += [_ok(CheckName.STARTS), _ok(CheckName.PROTOCOL)]
         tools = await client.list_tools()
         passed.append(_ok(CheckName.TOOLS, TOOLS_DETAIL.format(count=len(tools))))

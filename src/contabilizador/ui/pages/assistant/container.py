@@ -95,6 +95,10 @@ class AssistantContainer(QWidget):
         self._generation = 0
         # Cambios en curso (config, CLI): un segundo clic no lanza otro igual
         self._changing: set[str] = set()
+        # ``claude mcp get`` arranca el servidor para revisarlo: se pregunta en la primera
+        # carga y despues de conectar/desconectar Claude Code, no en cada refresco
+        self._code_row: ClientRowState | None = None
+        self._code_stale = True
         self._state = AssistantState(
             ClientRowState(False, False, ""),
             ClientRowState(False, False, ""),
@@ -118,6 +122,8 @@ class AssistantContainer(QWidget):
         self._company_id = company_id
 
     def refresh(self) -> None:
+        """Re-reads the Desktop config and the status file. The Claude Code row reuses the
+        last state read, except on the first load and after a Claude Code change."""
         self._generation += 1
         token = self._generation
         desktop_path, claude_code, status_path = (
@@ -125,9 +131,10 @@ class AssistantContainer(QWidget):
             self._claude_code,
             self._status_path,
         )
+        cached_code = None if self._code_stale else self._code_row
 
         def job(_context: TaskContext) -> _Snapshot:
-            return _read_snapshot(desktop_path, claude_code, status_path)
+            return _read_snapshot(desktop_path, claude_code, status_path, cached_code)
 
         self._runner.submit(
             job,
@@ -139,6 +146,7 @@ class AssistantContainer(QWidget):
     def _on_loaded(self, token: int, snapshot: _Snapshot) -> None:
         if token != self._generation:
             return
+        self._code_row, self._code_stale = snapshot.code, False
         # La verificacion en curso y su ultimo resultado no dependen de esta lectura
         self._set_state(
             replace(
@@ -188,14 +196,20 @@ class AssistantContainer(QWidget):
             return
         self._changing.add(key)
 
-        def done(_result: None) -> None:
+        def finished() -> None:
             self._changing.discard(key)
+            if key == "code":
+                # Haya funcionado o no, el CLI pudo cambiar su configuracion
+                self._code_stale = True
+
+        def done(_result: None) -> None:
+            finished()
             if done_message is not None:
                 self._toasts.show_toast(done_message, kind="success")
             self.refresh()
 
         def failed(error: BaseException) -> None:
-            self._changing.discard(key)
+            finished()
             self._presenter.show(self, error)
             self.refresh()  # lo que se ve vuelve a ser lo que hay en disco
 
@@ -224,22 +238,29 @@ class AssistantContainer(QWidget):
 
 
 def _read_snapshot(
-    desktop_path: Path | None, claude_code: ClaudeCodeConnector, status_path: Path
+    desktop_path: Path | None,
+    claude_code: ClaudeCodeConnector,
+    status_path: Path,
+    cached_code: ClientRowState | None,
 ) -> _Snapshot:
+    """``cached_code``: the Claude Code row to keep; ``None`` asks the CLI."""
     desktop = (
         ClientRowState(False, False, strings.ASSISTANT_DESKTOP_MISSING)
         if desktop_path is None
         else ClientRowState(True, desktop_config.is_configured(desktop_path), "")
     )
-    if claude_code.available():
-        try:
-            configured = claude_code.is_configured()
-        except ClaudeCodeError:
-            # Si el CLI no responde, la fila sigue usable: el usuario puede reintentar
-            configured = False
-        code = ClientRowState(True, configured, "")
-    else:
-        code = ClientRowState(False, False, strings.ASSISTANT_CODE_MISSING)
+    code = cached_code if cached_code is not None else _read_code_row(claude_code)
     return _Snapshot(
         desktop, code, format_last_connection(read_status(status_path), datetime.now(UTC))
     )
+
+
+def _read_code_row(claude_code: ClaudeCodeConnector) -> ClientRowState:
+    if not claude_code.available():
+        return ClientRowState(False, False, strings.ASSISTANT_CODE_MISSING)
+    try:
+        configured = claude_code.is_configured()
+    except ClaudeCodeError:
+        # Si el CLI no responde, la fila sigue usable: el usuario puede reintentar
+        configured = False
+    return ClientRowState(True, configured, "")

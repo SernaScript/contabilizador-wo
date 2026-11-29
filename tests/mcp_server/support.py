@@ -16,11 +16,18 @@ from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.shared.origin import ChangeOrigin
 
 
-def call_tool(server: FastMCP, name: str, args: dict[str, Any]) -> Any:
+def call_tool(
+    server: FastMCP,
+    name: str,
+    args: dict[str, Any],
+    *,
+    mode: str = "auto",
+    client_info: Implementation | None = None,
+) -> Any:
     """``structured_content`` of the call; a ``ToolError`` propagates."""
 
     async def call() -> Any:
-        async with Client(server) as client:
+        async with Client(server, mode=mode, client_info=client_info) as client:
             result = await client.call_tool(name, args)
             return result.structured_content
 
