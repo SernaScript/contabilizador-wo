@@ -45,14 +45,14 @@ class ClientRow(QFrame):
     def __init__(self, name: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setProperty("role", "panel")
-        self._configured = False
+        self._connects = True
         self.name_label = make_label(name, role="value")
         self.status_label = make_label("", role="muted")
         self.hint_label = make_label("", role="hint")
         self.hint_label.setWordWrap(True)
         self.hint_label.hide()
         self.button = QPushButton(strings.ASSISTANT_CONNECT)
-        self.button.clicked.connect(lambda: self.clicked.emit(not self._configured))
+        self.button.clicked.connect(lambda: self.clicked.emit(self._connects))
 
         texts = QVBoxLayout()
         texts.setSpacing(2)
@@ -66,12 +66,16 @@ class ClientRow(QFrame):
         layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def set_state(self, state: ClientRowState) -> None:
-        self._configured = state.configured
-        self.status_label.setText(
-            strings.ASSISTANT_CONFIGURED if state.configured else strings.ASSISTANT_NOT_CONFIGURED
-        )
+        self._connects = state.offers_connect
+        if state.outdated:
+            status = strings.ASSISTANT_OUTDATED
+        elif state.configured:
+            status = strings.ASSISTANT_CONFIGURED
+        else:
+            status = strings.ASSISTANT_NOT_CONFIGURED
+        self.status_label.setText(status)
         self.button.setText(
-            strings.ASSISTANT_DISCONNECT if state.configured else strings.ASSISTANT_CONNECT
+            strings.ASSISTANT_CONNECT if state.offers_connect else strings.ASSISTANT_DISCONNECT
         )
         # Sin cliente en el sistema no hay nada que conectar ni que quitar
         self.button.setEnabled(state.available)

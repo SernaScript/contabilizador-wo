@@ -282,7 +282,11 @@ Asistente IA
 - **Claude Code — Conectar / Quitar.** Run `claude mcp add --scope user contabilizador-wo …`
   / `claude mcp remove --scope user contabilizador-wo`. When `claude` is not on PATH, the
   row is disabled with a short hint.
-- **Status per client.** "Configurado" / "No configurado" comes from the client's config. The
+- **Status per client.** "Configurado" / "No configurado" comes from the client's config. For
+  Claude Desktop the stored entry (command, args, env) must also match the app's launch
+  spec; otherwise the row shows "Desactualizado: vuelve a conectar" with Conectar enabled,
+  which rewrites the entry under the same backup and atomic rules (ruling R18). Claude Code
+  keeps the exists-check. The launch spec passes the data dir as an absolute path. The
   "última conexión" timestamp comes from `mcp_status.json` (§3) and proves the client
   actually launched the server.
 - **Verificar conexión.** Spawn the server with the same command and env through FastMCP's

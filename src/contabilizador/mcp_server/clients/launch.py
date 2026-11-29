@@ -18,5 +18,8 @@ class LaunchSpec:
 
 
 def server_launch_spec(data_dir: Path) -> LaunchSpec:
+    """The data dir goes absolute: the client starts the server from its own folder."""
     # El servidor abre la misma base que la app porque recibe su carpeta de datos
-    return LaunchSpec(sys.executable, ("-m", SERVER_MODULE), {DATA_DIR_ENV_VAR: str(data_dir)})
+    return LaunchSpec(
+        sys.executable, ("-m", SERVER_MODULE), {DATA_DIR_ENV_VAR: str(data_dir.resolve())}
+    )

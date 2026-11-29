@@ -7,11 +7,12 @@ from typing import Any
 import pytest
 
 from contabilizador.mcp_server.clients.desktop_config import (
+    EntryState,
     InvalidDesktopConfigError,
     connect,
     desktop_config_path,
     disconnect,
-    is_configured,
+    entry_state,
 )
 from contabilizador.mcp_server.clients.launch import LaunchSpec, server_launch_spec
 
@@ -131,18 +132,57 @@ def test_disconnect_of_a_missing_file_does_nothing(tmp_path: Path) -> None:
     assert not cfg.parent.exists()
 
 
-def test_is_configured_reflects_the_server_entry(tmp_path: Path) -> None:
+def test_entry_state_follows_connect_and_disconnect(tmp_path: Path) -> None:
     cfg = config_file(tmp_path)
-    assert not is_configured(cfg)
+    assert entry_state(cfg, SPEC) is EntryState.MISSING
 
     connect(cfg, SPEC)
-    assert is_configured(cfg)
+    assert entry_state(cfg, SPEC) is EntryState.CURRENT
 
     disconnect(cfg)
-    assert not is_configured(cfg)
+    assert entry_state(cfg, SPEC) is EntryState.MISSING
+
+
+def test_entry_state_compares_the_stored_entry_with_the_launch_spec(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    assert entry_state(cfg, SPEC) is EntryState.MISSING
+
+    connect(cfg, SPEC)
+    assert entry_state(cfg, SPEC) is EntryState.CURRENT
+
+    # La app se movio o se reinstalo: otro interprete, otro modulo u otra carpeta de datos
+    for changed in (
+        {**ENTRY, "command": "/otra/python3"},
+        {**ENTRY, "args": ["-m", "otro"]},
+        {**ENTRY, "env": {"CONTABILIZADOR_DATA_DIR": "/otros-datos"}},
+        {"command": ENTRY["command"], "args": ENTRY["args"]},
+        "no es un objeto",
+    ):
+        write_json(cfg, {"mcpServers": {SERVER: changed, "other": OTHER}})
+        assert entry_state(cfg, SPEC) is EntryState.OUTDATED, changed
+
+    # Claves que no son del lanzamiento no cuentan
+    write_json(cfg, {"mcpServers": {SERVER: {**ENTRY, "disabled": False}}})
+    assert entry_state(cfg, SPEC) is EntryState.CURRENT
 
     cfg.write_bytes(b"{not json")
-    assert not is_configured(cfg)
+    assert entry_state(cfg, SPEC) is EntryState.MISSING
+
+
+def test_connect_rewrites_an_outdated_entry_with_the_same_backup_and_atomic_rules(
+    tmp_path: Path,
+) -> None:
+    cfg = config_file(tmp_path)
+    old = {**ENTRY, "command": "/antes/python3"}
+    write_json(cfg, {"mcpServers": {SERVER: old, "other": OTHER}, "theme": "dark"})
+    original = cfg.read_bytes()
+
+    connect(cfg, SPEC)
+
+    assert read_json(cfg) == {"mcpServers": {SERVER: ENTRY, "other": OTHER}, "theme": "dark"}
+    assert entry_state(cfg, SPEC) is EntryState.CURRENT
+    assert backup_of(cfg).read_bytes() == original
+    assert sorted(p.name for p in cfg.parent.iterdir()) == [cfg.name, backup_of(cfg).name]
 
 
 def test_paths_with_spaces_and_accents_round_trip(tmp_path: Path) -> None:

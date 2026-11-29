@@ -126,15 +126,16 @@ class AssistantContainer(QWidget):
         last state read, except on the first load and after a Claude Code change."""
         self._generation += 1
         token = self._generation
-        desktop_path, claude_code, status_path = (
+        desktop_path, claude_code, status_path, spec = (
             self._desktop_path,
             self._claude_code,
             self._status_path,
+            self._spec,
         )
         cached_code = None if self._code_stale else self._code_row
 
         def job(_context: TaskContext) -> _Snapshot:
-            return _read_snapshot(desktop_path, claude_code, status_path, cached_code)
+            return _read_snapshot(desktop_path, spec, claude_code, status_path, cached_code)
 
         self._runner.submit(
             job,
@@ -239,6 +240,7 @@ class AssistantContainer(QWidget):
 
 def _read_snapshot(
     desktop_path: Path | None,
+    spec: LaunchSpec,
     claude_code: ClaudeCodeConnector,
     status_path: Path,
     cached_code: ClientRowState | None,
@@ -247,12 +249,18 @@ def _read_snapshot(
     desktop = (
         ClientRowState(False, False, strings.ASSISTANT_DESKTOP_MISSING)
         if desktop_path is None
-        else ClientRowState(True, desktop_config.is_configured(desktop_path), "")
+        else _desktop_row(desktop_config.entry_state(desktop_path, spec))
     )
     code = cached_code if cached_code is not None else _read_code_row(claude_code)
     return _Snapshot(
         desktop, code, format_last_connection(read_status(status_path), datetime.now(UTC))
     )
+
+
+def _desktop_row(state: desktop_config.EntryState) -> ClientRowState:
+    missing = state is desktop_config.EntryState.MISSING
+    outdated = state is desktop_config.EntryState.OUTDATED
+    return ClientRowState(True, not missing, "", outdated=outdated)
 
 
 def _read_code_row(claude_code: ClaudeCodeConnector) -> ClientRowState:

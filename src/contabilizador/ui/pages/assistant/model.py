@@ -19,9 +19,17 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class ClientRowState:
+    """``outdated``: configured, but for another installation of the app (Claude Desktop
+    only); the row offers Conectar again, which rewrites the entry."""
+
     available: bool
     configured: bool
     hint: str
+    outdated: bool = False
+
+    @property
+    def offers_connect(self) -> bool:
+        return not self.configured or self.outdated
 
 
 @dataclass(frozen=True, slots=True)

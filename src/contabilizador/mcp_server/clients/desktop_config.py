@@ -10,6 +10,7 @@ import shutil
 import sys
 import tempfile
 from collections.abc import Mapping
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -65,21 +66,40 @@ def _windows_config_path(env: Mapping[str, str]) -> Path | None:
     return candidates[0] if candidates else None
 
 
-def is_configured(path: Path) -> bool:
+class EntryState(StrEnum):
+    """Our entry in the config, compared with how this app launches the server."""
+
+    MISSING = "missing"
+    CURRENT = "current"
+    # Otro interprete, modulo o carpeta de datos: la app se movio o se reinstalo
+    OUTDATED = "outdated"
+
+
+def entry_state(path: Path, spec: LaunchSpec) -> EntryState:
+    """``command``, ``args`` and ``env`` must match ``spec``; other keys do not count. A
+    file that does not parse counts as missing (Conectar then explains why it cannot write)."""
     try:
-        return SERVER_NAME in _servers(_load(path))
+        servers = _servers(_load(path))
     except InvalidDesktopConfigError:
-        return False
+        return EntryState.MISSING
+    if SERVER_NAME not in servers:
+        return EntryState.MISSING
+    entry = servers[SERVER_NAME]
+    expected = _entry(spec)
+    if isinstance(entry, dict) and all(entry.get(key) == expected[key] for key in expected):
+        return EntryState.CURRENT
+    return EntryState.OUTDATED
 
 
 def connect(path: Path, spec: LaunchSpec) -> None:
+    """Adds our entry, or rewrites it when it is outdated."""
     config = _load(path)
-    _servers(config)[SERVER_NAME] = {
-        "command": spec.command,
-        "args": list(spec.args),
-        "env": dict(spec.env),
-    }
+    _servers(config)[SERVER_NAME] = _entry(spec)
     _write(path, config)
+
+
+def _entry(spec: LaunchSpec) -> dict[str, Any]:
+    return {"command": spec.command, "args": list(spec.args), "env": dict(spec.env)}
 
 
 def disconnect(path: Path) -> None:

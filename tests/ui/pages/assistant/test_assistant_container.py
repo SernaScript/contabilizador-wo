@@ -38,10 +38,20 @@ def _write_config(path: Path, content: str = "{}") -> None:
     path.write_text(content, encoding="utf-8")
 
 
+def _our_entry(services) -> dict:
+    """The entry ``Conectar`` writes for this app's interpreter and data folder."""
+    spec = server_launch_spec(services.db_path.parent)
+    return {"command": spec.command, "args": list(spec.args), "env": dict(spec.env)}
+
+
+def _write_our_entry(path: Path, services, **others: object) -> None:
+    _write_config(path, json.dumps({"mcpServers": {SERVER_NAME: _our_entry(services), **others}}))
+
+
 def test_refresh_shows_configured_state_per_client(
-    build_page, desktop_path, claude_code: FakeClaudeCode
+    build_page, desktop_path, claude_code: FakeClaudeCode, services
 ) -> None:
-    _write_config(desktop_path, json.dumps({"mcpServers": {SERVER_NAME: {"command": "x"}}}))
+    _write_our_entry(desktop_path, services)
     claude_code.configured = False
     page = build_page()
 
@@ -71,11 +81,8 @@ def test_connect_desktop_writes_config_and_asks_to_restart(
     assert page.view.desktop_row.status_label.text() == strings.ASSISTANT_CONFIGURED
 
 
-def test_disconnect_desktop_removes_only_our_entry(build_page, desktop_path) -> None:
-    _write_config(
-        desktop_path,
-        json.dumps({"mcpServers": {SERVER_NAME: {}, "otro": {"command": "y"}}}),
-    )
+def test_disconnect_desktop_removes_only_our_entry(build_page, desktop_path, services) -> None:
+    _write_our_entry(desktop_path, services, otro={"command": "y"})
     page = build_page()
     page.refresh()
 
@@ -85,6 +92,42 @@ def test_disconnect_desktop_removes_only_our_entry(build_page, desktop_path) -> 
         "mcpServers": {"otro": {"command": "y"}}
     }
     assert page.view.desktop_row.status_label.text() == strings.ASSISTANT_NOT_CONFIGURED
+
+
+def test_an_outdated_desktop_entry_asks_to_connect_again_and_conectar_fixes_it(
+    build_page, desktop_path, services, toasts
+) -> None:
+    # La app se movio o se reinstalo: la entrada apunta a otro interprete
+    moved = {**_our_entry(services), "command": "/Applications/Viejo.app/python3"}
+    _write_config(desktop_path, json.dumps({"mcpServers": {SERVER_NAME: moved, "otro": {}}}))
+    original = desktop_path.read_bytes()
+    page = build_page()
+    page.refresh()
+
+    row = page.view.desktop_row
+    assert row.status_label.text() == strings.ASSISTANT_OUTDATED
+    assert row.status_label.text() == "Desactualizado: vuelve a conectar"
+    assert row.button.text() == strings.ASSISTANT_CONNECT
+    assert row.button.isEnabled()
+
+    row.button.click()
+
+    config = json.loads(desktop_path.read_text(encoding="utf-8"))
+    assert config["mcpServers"] == {SERVER_NAME: _our_entry(services), "otro": {}}
+    backup = desktop_path.with_name(desktop_path.name + ".contabilizador-backup")
+    assert backup.read_bytes() == original
+    assert [toast.message() for toast in toasts.toasts()] == [strings.ASSISTANT_RESTART_DESKTOP]
+    assert row.status_label.text() == strings.ASSISTANT_CONFIGURED
+    assert row.button.text() == strings.ASSISTANT_DISCONNECT
+
+
+def test_claude_code_keeps_the_exists_check(build_page, claude_code: FakeClaudeCode) -> None:
+    claude_code.configured = True
+    page = build_page()
+
+    page.refresh()
+
+    assert page.view.code_row.status_label.text() == strings.ASSISTANT_CONFIGURED
 
 
 def test_invalid_desktop_config_is_reported_and_not_overwritten(
@@ -155,7 +198,7 @@ def test_refresh_asks_the_claude_code_cli_only_on_the_first_load(
 
     # Activacion o mostrar la pagina: relee Desktop y el estado, no el CLI
     claude_code.configured = True
-    _write_config(desktop_path, json.dumps({"mcpServers": {SERVER_NAME: {"command": "x"}}}))
+    _write_our_entry(desktop_path, services)
     write_status(
         services.db_path.parent / STATUS_FILENAME,
         ConnectionStatus("claude-code", "2.1.0", datetime.now(UTC)),

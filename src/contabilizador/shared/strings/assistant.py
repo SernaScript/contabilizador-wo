@@ -8,6 +8,8 @@ ASSISTANT_DESKTOP = "Claude Desktop"
 ASSISTANT_CODE = "Claude Code"
 ASSISTANT_CONFIGURED = "Configurado"
 ASSISTANT_NOT_CONFIGURED = "No configurado"
+# La entrada de Claude Desktop apunta a otra instalación (la app se movió o se reinstaló)
+ASSISTANT_OUTDATED = "Desactualizado: vuelve a conectar"
 ASSISTANT_CONNECT = "Conectar"
 ASSISTANT_DISCONNECT = "Quitar"
 ASSISTANT_DESKTOP_MISSING = "Claude Desktop no está disponible en este sistema."
