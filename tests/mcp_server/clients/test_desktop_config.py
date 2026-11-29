@@ -124,6 +124,32 @@ def test_disconnect_leaves_the_rest_intact(tmp_path: Path) -> None:
     assert read_json(cfg) == {"mcpServers": {"other": OTHER}, "theme": "dark"}
 
 
+def test_disconnect_without_our_entry_writes_nothing_and_makes_no_backup(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    # Formato propio del usuario: cualquier reescritura lo cambiaria
+    content = b'{"theme":"dark",  "mcpServers": {"other": {"command": "node"}}}'
+    cfg.write_bytes(content)
+
+    disconnect(cfg)
+
+    assert cfg.read_bytes() == content
+    assert list(cfg.parent.iterdir()) == [cfg]
+
+
+def test_connect_and_disconnect_refuse_a_null_mcp_servers_without_writing(tmp_path: Path) -> None:
+    cfg = config_file(tmp_path)
+    content = b'{"mcpServers": null}'
+    assert_refused(cfg, content)
+
+    with pytest.raises(InvalidDesktopConfigError):
+        disconnect(cfg)
+
+    assert cfg.read_bytes() == content
+    assert list(cfg.parent.iterdir()) == [cfg]
+    assert entry_state(cfg, SPEC) is EntryState.MISSING
+
+
 def test_disconnect_of_a_missing_file_does_nothing(tmp_path: Path) -> None:
     cfg = config_file(tmp_path)
 
