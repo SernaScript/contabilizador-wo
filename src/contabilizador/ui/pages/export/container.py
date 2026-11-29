@@ -206,10 +206,11 @@ class ExportSheetContainer(QObject):
 
     def refresh(self) -> None:
         """The person came back from another application (the assistant may have changed
-        the data): the open sheet previews again. It never exports by itself; an Exportar
-        click still being checked is checked again with the new data."""
+        the data): the open sheet previews again and never exports by itself. An Exportar
+        click still being checked is dropped: the person sees the new preview and clicks
+        again (ruling R20)."""
         if self._sheet is not None:
-            self._run_preview(export_after=self._export_after_preview)
+            self._run_preview(export_after=False)
 
     def set_company(self, company_id: int | None) -> None:
         """The window changed company: a sheet still being prepared for another company

@@ -251,7 +251,7 @@ def test_refresh_without_an_open_sheet_does_nothing(
     assert runner.jobs == []
 
 
-def test_refresh_keeps_a_pending_exportar_click(
+def test_refresh_drops_a_pending_exportar_click_until_a_new_one(
     qtbot, seed: Seed, make_container: Callable[..., ExportSheetContainer]
 ) -> None:
     cufe = seed.invoice("fc-1", "5731")
@@ -267,12 +267,22 @@ def test_refresh_keeps_a_pending_exportar_click(
     sheet.primary_button.click()  # Exportar primero verifica los numeros escritos
     assert len(runner.jobs) == 1
 
-    container.refresh()  # la persona vuelve a la app mientras se verifica
-    runner.run()  # la verificacion vieja ya no cuenta
-    runner.run()  # la nueva verifica y exporta, como pidio el clic
-    runner.run()
+    # La persona vuelve a la app mientras se verifica: los datos pudieron cambiar y no los
+    # ha visto, asi que la vista previa se recalcula y el clic anterior ya no vale
+    container.refresh()
+    while runner.jobs:
+        runner.run()
+
+    assert exported == []
+    assert not sheet.is_success and not sheet.is_exporting
+    assert sheet.rows[FC].start.value() == 7
+
+    sheet.primary_button.click()  # un clic nuevo sobre la vista previa que si vio
+    while runner.jobs:
+        runner.run()
 
     assert [b.documents[0].cufe for b in exported] == [cufe]
+    assert sheet.is_success
 
 
 def test_exportar_writes_the_workbook_and_shows_what_was_exported(
