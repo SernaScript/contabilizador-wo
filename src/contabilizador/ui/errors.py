@@ -39,6 +39,8 @@ from contabilizador.invoices.application.errors import (
     LineNotFoundError,
 )
 from contabilizador.invoices.domain.errors import InvalidDocumentError, UnsupportedDocumentError
+from contabilizador.mcp_server.clients.claude_code import ClaudeCodeError
+from contabilizador.mcp_server.clients.desktop_config import InvalidDesktopConfigError
 from contabilizador.shared import strings
 from contabilizador.ui.formatting import format_range
 from contabilizador.ui.tasks import TaskCancelledError
@@ -153,6 +155,16 @@ def _duplicate_company(error: BaseException, context: str | None) -> ErrorPresen
     )
 
 
+def _claude_code_failed(error: BaseException, context: str | None) -> ErrorPresentation:
+    assert isinstance(error, ClaudeCodeError)
+    # Lo que dijo el CLI va como mensaje: es lo unico que explica por que no acepto el cambio
+    return ErrorPresentation(
+        strings.ASSISTANT_CLAUDE_CODE_FAILED_TITLE,
+        error.stderr or strings.ERROR_GENERIC_MESSAGE,
+        details=technical_details(error),
+    )
+
+
 class ErrorPresenter:
     def __init__(self, *, defaults: bool = True) -> None:
         self._by_type: dict[type[BaseException], Formatter] = {}
@@ -212,6 +224,14 @@ class ErrorPresenter:
 
 
 def register_defaults(presenter: ErrorPresenter) -> None:
+    presenter.register(
+        InvalidDesktopConfigError,
+        static(
+            strings.ASSISTANT_INVALID_DESKTOP_CONFIG_TITLE,
+            strings.ASSISTANT_INVALID_DESKTOP_CONFIG_MESSAGE,
+        ),
+    )
+    presenter.register(ClaudeCodeError, _claude_code_failed)
     presenter.register(OSError, _os_error)
     presenter.register(ExportBlockedError, _export_blocked)
     presenter.register(TotalsMismatchError, _totals_mismatch)

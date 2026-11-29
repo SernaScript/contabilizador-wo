@@ -13,7 +13,7 @@ from PySide6.QtGui import QAction, QKeySequence
 
 from contabilizador.shared import strings
 
-PAGE_ORDER = ("invoices", "suppliers", "catalogs", "batches", "company")
+PAGE_ORDER = ("invoices", "suppliers", "catalogs", "batches", "company", "assistant")
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +39,7 @@ _NAV_LABELS = {
     "catalogs": strings.SHORTCUT_NAV_CATALOGS,
     "batches": strings.SHORTCUT_NAV_BATCHES,
     "company": strings.SHORTCUT_NAV_COMPANY,
+    "assistant": strings.SHORTCUT_NAV_ASSISTANT,
 }
 
 SHORTCUTS: tuple[Shortcut, ...] = (

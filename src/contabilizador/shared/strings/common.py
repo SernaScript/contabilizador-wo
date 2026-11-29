@@ -30,6 +30,7 @@ NAV_SUPPLIERS = "Proveedores"
 NAV_CATALOGS = "Catálogos"
 NAV_BATCHES = "Lotes exportados"
 NAV_COMPANY = "Empresa"
+NAV_ASSISTANT = "Asistente IA"
 NAV_SHORTCUTS = "Atajos"
 # Pestaña de la UI anterior: se conserva porque las pruebas de compatibilidad la fijan
 TAB_CATALOGS = "Catálogos"

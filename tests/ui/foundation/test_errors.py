@@ -1,6 +1,7 @@
 """ErrorPresenter: every exception becomes Spanish copy (what happened + how to fix it)."""
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QMessageBox
@@ -31,6 +32,8 @@ from contabilizador.invoices.application.errors import (
     LineNotFoundError,
 )
 from contabilizador.invoices.domain.errors import InvalidDocumentError, UnsupportedDocumentError
+from contabilizador.mcp_server.clients.claude_code import ClaudeCodeError
+from contabilizador.mcp_server.clients.desktop_config import InvalidDesktopConfigError
 from contabilizador.shared import strings
 from contabilizador.ui.errors import ErrorPresentation, ErrorPresenter
 from contabilizador.ui.tasks import TaskCancelledError
@@ -155,6 +158,20 @@ def test_duplicate_company_names_the_company(presenter: ErrorPresenter) -> None:
 
     assert shown.message == strings.company_name_taken("WEARE DEV S.A.S")
     assert shown.hint == strings.ERROR_DUPLICATE_COMPANY_HINT
+
+
+def test_invalid_desktop_config_says_it_was_left_untouched(presenter: ErrorPresenter) -> None:
+    shown = presenter.present(InvalidDesktopConfigError(Path("config.json"), "bad json"))
+
+    assert shown.title == strings.ASSISTANT_INVALID_DESKTOP_CONFIG_TITLE
+    assert shown.message == strings.ASSISTANT_INVALID_DESKTOP_CONFIG_MESSAGE
+
+
+def test_claude_code_failure_shows_what_the_cli_said(presenter: ErrorPresenter) -> None:
+    shown = presenter.present(ClaudeCodeError("permission denied"))
+
+    assert shown.title == strings.ASSISTANT_CLAUDE_CODE_FAILED_TITLE
+    assert shown.message == "permission denied"
 
 
 def test_stale_invoice_says_the_list_was_refreshed(presenter: ErrorPresenter) -> None:

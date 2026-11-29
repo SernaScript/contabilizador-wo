@@ -57,9 +57,28 @@ Typical monthly flow (the window has a sidebar with **Facturas**, **Proveedores*
    consecutives come back) or release selected invoices to export them again.
 
 Keyboard: Ctrl/Cmd+O import files, Ctrl/Cmd+Shift+O import a folder, Ctrl/Cmd+E export,
-Ctrl/Cmd+F search, Ctrl/Cmd+1..5 pages, Ctrl/Cmd+/ the shortcuts sheet, Space expands an
+Ctrl/Cmd+F search, Ctrl/Cmd+1..6 pages, Ctrl/Cmd+/ the shortcuts sheet, Space expands an
 invoice, Esc clears the selection. Window size, last company, detail panel and splitters
 are remembered (`QSettings`).
+
+## Asistente IA
+
+The **Asistente IA** page connects Claude Desktop and Claude Code to a bundled MCP server
+(`python -m contabilizador.mcp_server`, same interpreter and data folder as the app) so
+Claude can configure suppliers, catalog and invoices for you.
+
+- **Claude Desktop**: press *Conectar*. The app adds `contabilizador-wo` to
+  `claude_desktop_config.json` (a backup of the original is kept and your other servers are
+  left untouched) and asks you to restart Claude Desktop. An invalid config file is never
+  overwritten.
+- **Claude Code**: install the `claude` CLI, open the page and press *Conectar* (it runs
+  `claude mcp add --scope user`). *Quitar* removes it.
+- *Verificar conexión* starts the server like a client would and lists tools, skills and the
+  database. It makes no model call, so it costs no tokens. The page also shows the last
+  client that connected.
+
+Every change the assistant proposes needs your approval before it is written, and a batch is
+applied all or nothing.
 
 ## Test and lint
 

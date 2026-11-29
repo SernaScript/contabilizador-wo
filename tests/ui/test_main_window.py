@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent
+from PySide6.QtGui import QDropEvent, QKeySequence
 from PySide6.QtWidgets import QLabel
 
 from contabilizador.composition import build_services
@@ -73,6 +73,7 @@ def test_first_run_shows_the_checklist_in_a_branded_window(qtbot, shell: Shell) 
         "catalogs",
         "batches",
         "company",
+        "assistant",
         "shortcuts",
     ]
 
@@ -163,6 +164,17 @@ def test_switching_company_reaches_the_export_sheet(
 
     # una hoja que aun se esta preparando para la empresa anterior ya no se abre
     assert calls == [(second,)]
+
+
+def test_sidebar_has_assistant_entry(qtbot, shell: Shell) -> None:
+    window = shell.build(qtbot)
+
+    item = window.sidebar.item("assistant")
+
+    assert item.key == "assistant"
+    assert item.text() == strings.NAV_ASSISTANT == "Asistente IA"
+    assert window.shortcut_actions["nav_assistant"].shortcut() == QKeySequence("Ctrl+6")
+    assert window.stack.indexOf(window.assistant_page) >= 0
 
 
 def test_sidebar_and_shortcuts_switch_pages(qtbot, shell: Shell) -> None:

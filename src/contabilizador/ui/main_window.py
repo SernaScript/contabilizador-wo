@@ -32,6 +32,7 @@ from contabilizador.ui import actions
 from contabilizador.ui.branding import app_icon
 from contabilizador.ui.dialogs.shortcuts_dialog import ShortcutsDialog
 from contabilizador.ui.errors import ErrorPresenter
+from contabilizador.ui.pages.assistant.container import AssistantContainer
 from contabilizador.ui.pages.batches import BatchesContainer
 from contabilizador.ui.pages.catalogs import CatalogsContainer
 from contabilizador.ui.pages.company.container import CompanyContainer
@@ -45,18 +46,26 @@ from contabilizador.ui.tasks import SyncTaskRunner, TaskContext, TaskRunner
 from contabilizador.ui.widgets import CompanySwitcher, DropOverlay, Sidebar, ToastHost
 from contabilizador.ui.widgets.drop_overlay import paths_from_mime
 
-PAGE_INVOICES, PAGE_SUPPLIERS, PAGE_CATALOGS, PAGE_BATCHES, PAGE_COMPANY = actions.PAGE_ORDER
+(
+    PAGE_INVOICES,
+    PAGE_SUPPLIERS,
+    PAGE_CATALOGS,
+    PAGE_BATCHES,
+    PAGE_COMPANY,
+    PAGE_ASSISTANT,
+) = actions.PAGE_ORDER
 PAGE_ONBOARDING = "onboarding"
 NAV_SHORTCUTS = "shortcuts"
 DEFAULT_SIZE = QSize(1280, 820)
 
-# Orden, texto e icono de la barra lateral (las teclas Ctrl/Cmd+1..5 siguen este orden)
+# Orden, texto e icono de la barra lateral (las teclas Ctrl/Cmd+1..6 siguen este orden)
 _NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     (PAGE_INVOICES, strings.NAV_INVOICES, "invoices"),
     (PAGE_SUPPLIERS, strings.NAV_SUPPLIERS, "suppliers"),
     (PAGE_CATALOGS, strings.NAV_CATALOGS, "catalogs"),
     (PAGE_BATCHES, strings.NAV_BATCHES, "batches"),
     (PAGE_COMPANY, strings.NAV_COMPANY, "company"),
+    (PAGE_ASSISTANT, strings.NAV_ASSISTANT, "assistant"),
 )
 
 
@@ -148,6 +157,7 @@ class MainWindow(QMainWindow):
         self.catalogs_page = CatalogsContainer(services, runner, presenter, toasts)
         self.batches_page = BatchesContainer(services, runner, presenter, toasts, settings=settings)
         self.company_page = CompanyContainer(services, runner, presenter, toasts)
+        self.assistant_page = AssistantContainer(services, runner, presenter, toasts)
         self._pages: dict[str, QWidget] = {
             PAGE_ONBOARDING: self.onboarding_page,
             PAGE_INVOICES: self.invoices_page,
@@ -155,6 +165,7 @@ class MainWindow(QMainWindow):
             PAGE_CATALOGS: self.catalogs_page,
             PAGE_BATCHES: self.batches_page,
             PAGE_COMPANY: self.company_page,
+            PAGE_ASSISTANT: self.assistant_page,
         }
         for page in self._pages.values():
             self.stack.addWidget(page)
@@ -164,6 +175,7 @@ class MainWindow(QMainWindow):
             self.catalogs_page,
             self.batches_page,
             self.company_page,
+            self.assistant_page,
         )
         self.export_sheet = ExportSheetContainer(
             services, runner, presenter, toasts, settings=settings, parent=self
@@ -250,6 +262,8 @@ class MainWindow(QMainWindow):
         from_sidebar = focused is not None and self.sidebar.isAncestorOf(focused)
         if key == PAGE_ONBOARDING:
             self._sync_onboarding()
+        if key == PAGE_ASSISTANT:
+            self.assistant_page.refresh()  # el estado de los clientes cambia fuera de la app
         self.stack.setCurrentWidget(self._pages[key])
         self.sidebar.set_active(key if key in actions.PAGE_ORDER else None)
         self._sync_toast_offset()
