@@ -27,10 +27,10 @@ Design: `docs/superpowers/specs/2026-11-27-mcp-server-design.md`. Plan (task det
 | T7 write tools, dry run, effects | S4, S7 | delegated | done (review clean after 1 fix round) | 9441aed, df7f8e0 |
 | T8 skills | S3, S4, S5 | delegated | done (review clean after 1 fix round) | 3c90f90, 428b8cf |
 | T9 client connectors + verification | S2 | delegated | done (review clean after 1 fix round) | 24045b7, 2e51d2a |
-| T10 Asistente IA page | S2 | delegated | pending | |
-| T11 Empresa AI context editor | S6 | delegated | pending | |
-| T12 IA mark in Facturas + export | S8 | delegated | pending | |
-| T13 reload on activation/show | S4 | delegated | pending | |
+| T10 Asistente IA page | S2 | delegated | done (review clean) | 6fb9ea5 |
+| T11 Empresa AI context editor | S6 | delegated | done (review clean) | 0a2d954 |
+| T12 IA mark in Facturas + export | S8 | delegated | done (review clean after 1 fix round) | de0def8, 9d6c80c |
+| T13 reload on activation/show | S4 | delegated | done (review clean) | 03da3b1 |
 
 Route evidence: the user chose subagent-driven execution on 2026-11-28 ("Vamonos por subagentes"); each task gets a fresh implementer and a task reviewer, then a whole-branch review.
 
@@ -49,3 +49,4 @@ Route evidence: the user chose subagent-driven execution on 2026-11-28 ("Vamonos
 - L11 (2026-11-28): plan written; pre-flight scan clean apart from rulings R1-R3 (see .superpowers/sdd ledger). Next: T1.
 - L12 (2026-11-29): RDD consent answered "Revisar este cambio" (granted); START failed with lens_context_budget_exceeded (accumulated slice too large, no authority created).
 - L13 (2026-11-29): "Seguir sin RDD (Recomendado)" — ran `gentle-ai review mode disable --scope clone`; per-task SDD reviews + final whole-branch review remain the verification.
+- L14 (2026-11-29): all 13 tasks complete with per-task reviews; final whole-branch review dispatched (opus) over c03fd77..03da3b1.
