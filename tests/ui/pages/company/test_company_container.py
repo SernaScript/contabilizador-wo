@@ -466,3 +466,103 @@ def test_it_loads_and_saves_on_a_real_worker_thread(qtbot, services, presenter, 
         assert presenter.shown == []
     finally:
         threaded.shutdown()
+
+
+def test_set_company_shows_the_saved_context(qtbot, services, runner, presenter, toasts) -> None:
+    company = services.create_company.execute("EMPRESA DEMO S.A.S", "1017")
+    assert company.id is not None
+    services.set_company_context.execute(company.id, "Vendemos repuestos")
+    container = _container(qtbot, services, runner, presenter, toasts)
+
+    container.set_company(company.id)
+
+    assert container.view.context_editor.toPlainText() == "Vendemos repuestos"
+    assert container.view.is_context_dirty() is False
+
+
+def test_context_editor_shows_outline_placeholder(
+    qtbot, services, runner, presenter, toasts
+) -> None:
+    container = _container(qtbot, services, runner, presenter, toasts)
+
+    assert container.view.context_editor.placeholderText() == strings.COMPANY_AI_CONTEXT_OUTLINE
+
+
+def test_saving_context_persists_and_emits_changed(
+    qtbot, services, runner, presenter, toasts
+) -> None:
+    company = services.create_company.execute("EMPRESA DEMO S.A.S", "1017")
+    assert company.id is not None
+    container = _container(qtbot, services, runner, presenter, toasts)
+    container.set_company(company.id)
+    container.view.context_editor.setPlainText("  Compramos insumos  ")
+    assert container.view.is_context_dirty() is True
+
+    with qtbot.waitSignal(container.changed):
+        container.view.context_save_button.click()
+
+    assert services.companies.get(company.id).ai_context == "Compramos insumos"  # type: ignore[union-attr]
+    assert [toast.message() for toast in toasts.toasts()] == [strings.COMPANY_AI_CONTEXT_SAVED]
+    assert container.view.is_context_dirty() is False
+    assert container.view.context_save_button.isEnabled() is False
+
+
+def test_a_context_that_is_too_long_goes_through_the_presenter(
+    qtbot, services, runner, presenter, toasts
+) -> None:
+    company = services.create_company.execute("EMPRESA DEMO S.A.S", "1017")
+    container = _container(qtbot, services, runner, presenter, toasts)
+    container.set_company(company.id)
+    container.view.context_editor.setPlainText("x" * 20_001)
+
+    container.view.context_save_button.click()
+
+    assert [str(error) for error in presenter.shown] == ["ai context too long"]
+    assert container.view.is_context_dirty() is True
+    assert container.view.context_save_button.isEnabled() is True
+
+
+def test_refresh_keeps_unsaved_context_edits(qtbot, services, runner, presenter, toasts) -> None:
+    company = services.create_company.execute("EMPRESA DEMO S.A.S", "1017")
+    assert company.id is not None
+    container = _container(qtbot, services, runner, presenter, toasts)
+    container.set_company(company.id)
+    container.view.context_editor.setPlainText("En edición")
+    services.set_company_context.execute(company.id, "Cambiado por la IA")
+
+    container.refresh()
+
+    assert container.view.context_editor.toPlainText() == "En edición"
+    assert container.view.is_context_dirty() is True
+
+
+def test_refresh_reloads_the_context_when_nothing_was_edited(
+    qtbot, services, runner, presenter, toasts
+) -> None:
+    company = services.create_company.execute("EMPRESA DEMO S.A.S", "1017")
+    assert company.id is not None
+    container = _container(qtbot, services, runner, presenter, toasts)
+    container.set_company(company.id)
+    services.set_company_context.execute(company.id, "Cambiado por la IA")
+
+    container.refresh()
+
+    assert container.view.context_editor.toPlainText() == "Cambiado por la IA"
+
+
+def test_saving_the_form_does_not_touch_the_context(
+    qtbot, services, runner, presenter, toasts
+) -> None:
+    company = services.create_company.execute("EMPRESA DEMO S.A.S", "1017")
+    assert company.id is not None
+    services.set_company_context.execute(company.id, "Guardado")
+    container = _container(qtbot, services, runner, presenter, toasts)
+    container.set_company(company.id)
+    container.view.context_editor.setPlainText("Sin guardar")
+    container.view.form.unit_edit.setText("Kg")
+
+    container.view.save_button.click()
+
+    assert container.view.context_editor.toPlainText() == "Sin guardar"
+    assert container.view.is_context_dirty() is True
+    assert services.companies.get(company.id).ai_context == "Guardado"  # type: ignore[union-attr]

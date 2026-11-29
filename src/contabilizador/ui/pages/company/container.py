@@ -33,6 +33,7 @@ class _Snapshot:
     values: CompanyValues
     last_fc: int
     last_nc: int
+    context: str
 
 
 def _last_used(services: Services, company_id: int, document_type: DocumentType) -> int:
@@ -60,6 +61,7 @@ def _read_snapshot(services: Services, company_id: int) -> _Snapshot | None:
         _values_of(company),
         _last_used(services, company_id, DocumentType.FC),
         _last_used(services, company_id, DocumentType.NC),
+        company.ai_context,
     )
 
 
@@ -87,11 +89,13 @@ class CompanyContainer(QWidget):
         self._generation = 0
         # Empresas con un guardado en curso: evita duplicados sin bloquear a otra empresa
         self._saving: set[int] = set()
+        self._saving_context: set[int] = set()
         self.view = CompanyView()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.view)
         self.view.save_requested.connect(self._on_save_requested)
+        self.view.context_save_requested.connect(self._on_context_save_requested)
         self.view.create_company_requested.connect(self.create_company_requested)
 
     # --- contrato de pagina -------------------------------------------------
@@ -145,6 +149,9 @@ class CompanyContainer(QWidget):
             self.view.set_consecutives(snapshot.last_fc, snapshot.last_nc)
         else:
             self.view.show_company(snapshot.values, snapshot.last_fc, snapshot.last_nc)
+        # El contexto tiene su propio estado: un refresco tampoco pisa lo que se escribe ahi
+        if snapshot is not None and not (keep_edits and self.view.is_context_dirty()):
+            self.view.show_context(snapshot.context)
 
     def _apply_saved(self, snapshot: _Snapshot | None) -> None:
         self.view.set_busy(False)
@@ -197,4 +204,39 @@ class CompanyContainer(QWidget):
         if current and isinstance(error, DuplicateCompanyNameError):
             self.view.show_name_error(strings.COMPANY_NAME_DUPLICATED)
             return
+        self._presenter.show(self, error)
+
+    # --- guardado del contexto ----------------------------------------------
+    def _on_context_save_requested(self, text: str) -> None:
+        company_id = self._company_id
+        if company_id is None or company_id in self._saving_context:
+            return
+        self._saving_context.add(company_id)
+        self.view.set_context_busy(True)
+        services = self._services
+
+        def job(_context: TaskContext) -> _Snapshot | None:
+            services.set_company_context.execute(company_id, text)
+            return _read_snapshot(services, company_id)
+
+        self._runner.submit(
+            job,
+            on_done=lambda snapshot: self._on_context_saved(company_id, snapshot),
+            on_error=lambda error: self._on_context_save_failed(company_id, error),
+            owner=self,
+        )
+
+    def _on_context_saved(self, company_id: int, snapshot: _Snapshot | None) -> None:
+        self._saving_context.discard(company_id)
+        self._toasts.show_toast(strings.COMPANY_AI_CONTEXT_SAVED, kind="success")
+        self.changed.emit()
+        if company_id == self._company_id:
+            self.view.set_context_busy(False)
+            if snapshot is not None:
+                self.view.mark_context_saved(snapshot.context)
+
+    def _on_context_save_failed(self, company_id: int, error: BaseException) -> None:
+        self._saving_context.discard(company_id)
+        if company_id == self._company_id:
+            self.view.set_context_busy(False)
         self._presenter.show(self, error)

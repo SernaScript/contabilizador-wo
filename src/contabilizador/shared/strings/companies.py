@@ -46,3 +46,10 @@ COMPANY_AI_CONTEXT_OUTLINE = (
     "Reglas para elegir producto (ejemplos reales):\n\n"
     "Excepciones y casos especiales:\n"
 )
+COMPANY_AI_CONTEXT_TITLE = "Contexto para la IA"
+COMPANY_AI_CONTEXT_HINT = (
+    "Cuéntale al asistente cómo trabaja tu empresa. "
+    "Lo usa para elegir productos y centros de costo."
+)
+COMPANY_AI_CONTEXT_SAVE = "Guardar contexto"
+COMPANY_AI_CONTEXT_SAVED = "Contexto guardado"
