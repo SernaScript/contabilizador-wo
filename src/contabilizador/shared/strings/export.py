@@ -145,6 +145,10 @@ def export_skipped(count: int) -> str:
     return f"{count} facturas no están listas y quedan pendientes."
 
 
+def export_assistant_lines(count: int) -> str:
+    return "1 línea asignada por la IA" if count == 1 else f"{count} líneas asignadas por la IA"
+
+
 def mismatch_title(count: int) -> str:
     if count == 1:
         return "1 factura tiene descuadre"

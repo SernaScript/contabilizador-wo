@@ -239,3 +239,30 @@ def test_the_status_column_is_wide_enough_for_the_longest_pill(qtbot) -> None:
     )
 
     assert status_column_width(tree.font()) == longest + 2 * CELL_PADDING
+
+
+def test_code_delegate_paints_badge_for_assistant_lines(qtbot, monkeypatch) -> None:
+    from contabilizador.invoices.domain.mapping import LineMapping
+    from contabilizador.ui.pages.invoices import delegates
+    from tests.ui.factories import make_pending_document
+
+    calls: list[str] = []
+    real = delegates.paint_type_badge
+
+    def spy(painter, rect, text, font):
+        calls.append(text)
+        return real(painter, rect, text, font)
+
+    monkeypatch.setattr(delegates, "paint_type_badge", spy)
+    assistant = make_pending_document(
+        mappings=(LineMapping("P-PAPEL", "CC-1"), LineMapping("P-PAPEL", "CC-1")),
+        by_assistant=True,
+    )
+    tree, _model = _tree(qtbot, assistant, ready_document(invoice_id=2, cufe="cufe-2"))
+    proxy = tree.model()
+    delegate = CodeDelegate(tree)
+
+    _paint(delegate, proxy.index(0, Column.PRODUCT, proxy.index(0, 0)))
+    assert calls == [strings.INVOICES_ASSISTANT_BADGE]
+    _paint(delegate, proxy.index(0, Column.PRODUCT, proxy.index(1, 0)))
+    assert calls == [strings.INVOICES_ASSISTANT_BADGE]

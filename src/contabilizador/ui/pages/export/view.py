@@ -130,6 +130,10 @@ class ExportSheet(Sheet):
         self.skipped_label.setWordWrap(True)
         self.skipped_label.hide()
         layout.addWidget(self.skipped_label)
+        self.assistant_label = make_label("", role="muted")
+        self.assistant_label.setWordWrap(True)
+        self.assistant_label.hide()
+        layout.addWidget(self.assistant_label)
         layout.addLayout(self._build_grid())
 
         self.collision_notice = Notice("blocked", confirm_label=strings.EXPORT_CONFIRM_COLLISION)
@@ -239,6 +243,8 @@ class ExportSheet(Sheet):
             header.setVisible(bool(present))  # sin filas, las cabeceras no encabezan nada
         self.skipped_label.setText(state.skipped_text)
         self.skipped_label.setVisible(bool(state.skipped_text))
+        self.assistant_label.setText(state.assistant_text)
+        self.assistant_label.setVisible(bool(state.assistant_text))
         self._set_collisions(state.collisions)
         self._set_mismatches(state.mismatches)
         self._exportable_count = state.exportable_count

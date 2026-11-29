@@ -419,3 +419,30 @@ def test_tooltips_carry_the_full_text_of_elided_cells(qapp) -> None:
     )
     credit_note = model.index(0, Column.DOCUMENT)
     assert credit_note.data(Qt.ItemDataRole.ToolTipRole).startswith(strings.FLAG_INVOICE)
+
+
+def test_model_exposes_by_assistant_role_on_line_rows(qapp) -> None:
+    model = _model(
+        make_pending_document(
+            mappings=(LineMapping("P-PAPEL", "CC-1"), LineMapping("P-PAPEL", "CC-1")),
+            by_assistant=True,
+        ),
+        ready_document(invoice_id=2, cufe="cufe-2"),
+    )
+    assistant = model.index(0, 0)
+    plain = model.index(1, 0)
+
+    assert Qt.ItemDataRole.UserRole + 13 == Role.BY_ASSISTANT
+    assert model.index(0, Column.PRODUCT, assistant).data(Role.BY_ASSISTANT) is True
+    assert not model.index(0, Column.COST_CENTER, assistant).data(Role.BY_ASSISTANT)
+    assert not model.index(0, Column.PRODUCT, plain).data(Role.BY_ASSISTANT)
+    assert not model.index(0, Column.PRODUCT).data(Role.BY_ASSISTANT)  # fila de factura
+
+
+def test_assistant_cell_tooltip_explains_the_mark(qapp) -> None:
+    model = _model(
+        make_pending_document(mappings=(LineMapping("P-PAPEL", "CC-1"), None), by_assistant=True)
+    )
+    cell = model.index(0, Column.PRODUCT, model.index(0, 0))
+
+    assert strings.INVOICES_ASSISTANT_TOOLTIP in cell.data(Qt.ItemDataRole.ToolTipRole)
