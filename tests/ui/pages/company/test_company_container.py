@@ -517,7 +517,10 @@ def test_a_context_that_is_too_long_goes_through_the_presenter(
 
     container.view.context_save_button.click()
 
-    assert [str(error) for error in presenter.shown] == ["ai context too long"]
+    [error] = presenter.shown
+    shown = presenter.present(error)
+    assert shown.title == "El contexto es demasiado largo"
+    assert shown.message == "Tiene 20.001 caracteres y el máximo es 20.000."
     assert container.view.is_context_dirty() is True
     assert container.view.context_save_button.isEnabled() is True
 

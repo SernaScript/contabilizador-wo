@@ -19,7 +19,10 @@ from dataclasses import dataclass, replace
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from contabilizador.catalog.application.import_catalog import UnreadableCatalogFileError
-from contabilizador.companies.application.errors import DuplicateCompanyNameError
+from contabilizador.companies.application.errors import (
+    ContextTooLongError,
+    DuplicateCompanyNameError,
+)
 from contabilizador.exports.domain.consecutives import ConsecutiveRange
 from contabilizador.exports.domain.errors import (
     BatchAlreadyVoidedError,
@@ -152,6 +155,15 @@ def _duplicate_company(error: BaseException, context: str | None) -> ErrorPresen
         strings.ERROR_DUPLICATE_COMPANY_TITLE,
         strings.company_name_taken(error.name),
         strings.ERROR_DUPLICATE_COMPANY_HINT,
+    )
+
+
+def _context_too_long(error: BaseException, context: str | None) -> ErrorPresentation:
+    assert isinstance(error, ContextTooLongError)
+    return ErrorPresentation(
+        strings.COMPANY_AI_CONTEXT_TOO_LONG_TITLE,
+        strings.company_ai_context_too_long(error.length, error.limit),
+        strings.COMPANY_AI_CONTEXT_TOO_LONG_HINT,
     )
 
 
@@ -315,6 +327,7 @@ def register_defaults(presenter: ErrorPresenter) -> None:
         static(strings.ERROR_TASK_CANCELLED_TITLE, strings.ERROR_TASK_CANCELLED_MESSAGE),
     )
     presenter.register(DuplicateCompanyNameError, _duplicate_company)
+    presenter.register(ContextTooLongError, _context_too_long)
     # Cancelar es una decision de la persona: informa, no alarma
     presenter.register(
         ImportCancelledError,

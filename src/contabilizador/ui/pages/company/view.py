@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from contabilizador.companies.application.use_cases import MAX_AI_CONTEXT_CHARS
 from contabilizador.shared import strings
 from contabilizador.ui.pages.company.form import SECTION_GAP, CompanyForm, CompanyValues
 from contabilizador.ui.theme import (
@@ -152,7 +153,7 @@ class CompanyView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(14)
         layout.addWidget(make_label(strings.COMPANY_AI_CONTEXT_TITLE, role="section"))
-        hint = make_label(strings.COMPANY_AI_CONTEXT_HINT, role="hint")
+        hint = make_label(strings.company_ai_context_hint(MAX_AI_CONTEXT_CHARS), role="hint")
         hint.setWordWrap(True)
         layout.addWidget(hint)
         layout.addWidget(self.context_editor)

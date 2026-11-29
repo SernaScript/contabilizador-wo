@@ -7,7 +7,10 @@ import pytest
 from PySide6.QtWidgets import QMessageBox
 
 from contabilizador.catalog.application.import_catalog import UnreadableCatalogFileError
-from contabilizador.companies.application.errors import DuplicateCompanyNameError
+from contabilizador.companies.application.errors import (
+    ContextTooLongError,
+    DuplicateCompanyNameError,
+)
 from contabilizador.exports.domain.consecutives import ConsecutiveRange
 from contabilizador.exports.domain.errors import (
     BatchAlreadyVoidedError,
@@ -158,6 +161,15 @@ def test_duplicate_company_names_the_company(presenter: ErrorPresenter) -> None:
 
     assert shown.message == strings.company_name_taken("WEARE DEV S.A.S")
     assert shown.hint == strings.ERROR_DUPLICATE_COMPANY_HINT
+
+
+def test_a_context_that_is_too_long_says_how_long_and_the_limit(presenter: ErrorPresenter) -> None:
+    shown = presenter.present(ContextTooLongError(20_001, 20_000))
+
+    assert shown.title == "El contexto es demasiado largo"
+    assert shown.message == "Tiene 20.001 caracteres y el máximo es 20.000."
+    assert shown.hint == "Acórtalo y vuelve a guardarlo."
+    assert "ContextTooLongError" in shown.details
 
 
 def test_invalid_desktop_config_says_it_was_left_untouched(presenter: ErrorPresenter) -> None:

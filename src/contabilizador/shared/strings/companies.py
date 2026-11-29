@@ -47,9 +47,22 @@ COMPANY_AI_CONTEXT_OUTLINE = (
     "Excepciones y casos especiales:\n"
 )
 COMPANY_AI_CONTEXT_TITLE = "Contexto para la IA"
-COMPANY_AI_CONTEXT_HINT = (
-    "Cuéntale al asistente cómo trabaja tu empresa. "
-    "Lo usa para elegir productos y centros de costo."
-)
 COMPANY_AI_CONTEXT_SAVE = "Guardar contexto"
 COMPANY_AI_CONTEXT_SAVED = "Contexto guardado"
+COMPANY_AI_CONTEXT_TOO_LONG_TITLE = "El contexto es demasiado largo"
+COMPANY_AI_CONTEXT_TOO_LONG_HINT = "Acórtalo y vuelve a guardarlo."
+
+
+def _thousands(count: int) -> str:
+    return f"{count:,}".replace(",", ".")
+
+
+def company_ai_context_hint(limit: int) -> str:
+    return (
+        "Cuéntale al asistente cómo trabaja tu empresa. "
+        f"Lo usa para elegir productos y centros de costo. Máximo {_thousands(limit)} caracteres."
+    )
+
+
+def company_ai_context_too_long(length: int, limit: int) -> str:
+    return f"Tiene {_thousands(length)} caracteres y el máximo es {_thousands(limit)}."

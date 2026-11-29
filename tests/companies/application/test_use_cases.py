@@ -1,8 +1,12 @@
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from contabilizador.companies.application.errors import DuplicateCompanyNameError
+from contabilizador.companies.application.errors import (
+    ContextTooLongError,
+    DuplicateCompanyNameError,
+)
 from contabilizador.companies.application.use_cases import (
+    MAX_AI_CONTEXT_CHARS,
     CreateCompany,
     DeleteCompany,
     ListCompanies,
@@ -121,6 +125,8 @@ def test_set_company_context_rejects_text_over_the_limit(
     repo = SqlAlchemyCompanyRepository(session_factory)
     created = CreateCompany(repo).execute(name="ACME", internal_third_party_id="1")
     assert created.id is not None
-    with pytest.raises(ValueError, match="ai context too long"):
-        SetCompanyContext(repo).execute(created.id, "x" * 20_001)
+    with pytest.raises(ContextTooLongError) as raised:
+        SetCompanyContext(repo).execute(created.id, "  " + "x" * 20_001 + "\n")
+    assert (raised.value.length, raised.value.limit) == (20_001, MAX_AI_CONTEXT_CHARS)
+    assert isinstance(raised.value, ValueError)  # quien ya atrapaba ValueError sigue igual
     assert SetCompanyContext(repo).execute(created.id, "x" * 20_000).ai_context == "x" * 20_000

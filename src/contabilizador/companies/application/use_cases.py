@@ -2,7 +2,10 @@
 
 from dataclasses import replace
 
-from contabilizador.companies.application.errors import DuplicateCompanyNameError
+from contabilizador.companies.application.errors import (
+    ContextTooLongError,
+    DuplicateCompanyNameError,
+)
 from contabilizador.companies.application.ports import CompanyRepository
 from contabilizador.companies.domain.company import DEFAULT_PAYMENT_FORM, Company
 
@@ -103,11 +106,11 @@ class SetCompanyContext:
     def execute(self, company_id: int, text: str) -> Company:
         """Raises:
         LookupError: the company does not exist.
-        ValueError: the text is longer than ``MAX_AI_CONTEXT_CHARS``.
+        ContextTooLongError: the trimmed text is longer than ``MAX_AI_CONTEXT_CHARS``.
         """
         context = text.strip()
         if len(context) > MAX_AI_CONTEXT_CHARS:
-            raise ValueError("ai context too long")
+            raise ContextTooLongError(len(context), MAX_AI_CONTEXT_CHARS)
         current = self._companies.get(company_id)
         if current is None:
             raise LookupError(f"company {company_id} not found")
