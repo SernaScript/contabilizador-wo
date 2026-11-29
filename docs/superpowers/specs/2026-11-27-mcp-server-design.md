@@ -328,8 +328,13 @@ through any of the three, and the mark has to follow whichever one produced the 
   the supplier configuration table.
 - **Writes.** `AssignLineMapping`, the memory `remember`, and `ConfigureSupplier` take a
   keyword `origin` that defaults to `user`, so every existing UI call keeps its behavior.
-  The MCP write tools pass `assistant`. Any later write from the app to the same record
-  sets it back to `user`, which clears the mark. Clearing an assignment clears its origin.
+  The MCP write tools pass `assistant`. A later write from the app that sets or changes the
+  product (even to the same value) stamps `user`, which clears the mark. A cost-center-only
+  edit keeps `assistant` when the effective product came from an assistant record (ruling
+  R15, final review): filling a missing cost center is not correcting the assistant's product,
+  and those lines must stay marked until they reach the workbook. Clearing an assignment
+  clears its origin. Known gap (ruling R19): renaming a cost center does not mark the lines
+  that use it; the dry run lists every affected line as `change` before approval.
 - **Read.** `MappingSuggestion` carries whether its source record was written by the
   assistant, so the Facturas screen and the export candidates read the same answer.
 - **UI.** Facturas line rows show an "IA" pill next to the mapping. The export preview
@@ -348,8 +353,9 @@ through any of the three, and the mark has to follow whichever one produced the 
 - Claude Code connector: the `claude` subprocess is behind a port, tested with a fake.
 - Page: pytest-qt tests for states (configured / not configured / verifying / check failed).
 - "IA" mark: a line assigned through the MCP tool is marked, a line suggested from an
-  assistant-written memory entry or supplier default is marked, a manual edit in the app
-  clears it, and existing rows stay unmarked after the migration. The export preview count
+  assistant-written memory entry or supplier default is marked, a product edit in the app
+  clears it while a cost-center-only edit keeps it, and existing rows stay unmarked after the
+  migration. The export preview count
   matches the marked lines and does not block.
 - Existing suite stays green after moving the composition root.
 

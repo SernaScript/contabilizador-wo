@@ -50,3 +50,15 @@ Route evidence: the user chose subagent-driven execution on 2026-11-28 ("Vamonos
 - L12 (2026-11-29): RDD consent answered "Revisar este cambio" (granted); START failed with lens_context_budget_exceeded (accumulated slice too large, no authority created).
 - L13 (2026-11-29): "Seguir sin RDD (Recomendado)" — ran `gentle-ai review mode disable --scope clone`; per-task SDD reviews + final whole-branch review remain the verification.
 - L14 (2026-11-29): all 13 tasks complete with per-task reviews; final whole-branch review dispatched (opus) over c03fd77..03da3b1.
+- L15 (2026-11-29): final whole-branch review "With fixes" → one fix wave f70fdc9..259bb78 (C1 IA origin on cost-center edits, I1 heartbeat, I2/I5 refresh on app return + export sheet, I4 outdated Desktop entry, I6/M9 skills approval gate, M1-M4, T9 tests, R20); scoped re-review: all addressed. Spec §8 updated for R15/R19.
+- L16 (2026-11-29): controller rulings made during execution (cost if wrong in brackets):
+  R1 call_tool unwraps {"result": x} [test helper tweak]; R2 OSError in chain = server did not start [one check mislabeled]; R3 no AI commit trailers [none, user rule];
+  R4 no per-task RDD escalation [native review later]; R5 framework validation errors may stay English [translating middleware later];
+  R6 cost-center rename = change, not overwrite_assignment [rule flip]; R7 locked DB → Spanish ToolError [one message]; R8 SERVER_NAME in identity.py + lazy verify import [trivial];
+  R9 Desktop config keeps mode and writes through symlinks [small]; R10 RDD after T9 fixes [none]; R11 Windows config path prefers existing file (MSIX file > APPDATA file > MSIX dir > APPDATA) [reorder after real-machine check];
+  R12 typed CLI errors, stdin closed [trivial]; R13 verifier None lazy default + _Unset sentinel accepted [signature tidy-up]; R14 "Cafetería" fully visible next to IA at 1280 px, PRODUCT floor 100 [layout tweak];
+  R15 cost-center-only edit keeps ASSISTANT origin when product came from the assistant [rule flip]; R16 refresh on ApplicationActive, export preview re-runs, never auto-export [switch trigger back];
+  R17 heartbeat on first tool call, verify client ignored, CLI check on first load/connect only [runner contention]; R18 Desktop "Desactualizado: vuelve a conectar", absolute data dir [Claude Code stale entries still "Configurado"];
+  R19 cost-center renames carry no IA mark (known gap; dry run lists them) [add origin to cost centers later]; R20 pending Exportar dropped on return [one extra click];
+  R21 accepted residuals: exact Desktop entry compare, editor not hard-capped, "Papelería" elides by 2 px, CLI availability rechecked only on Claude Code connect/disconnect [polish];
+  R22 parked: Exportar clicked while the refreshed preview is in flight uses the pre-refresh preview [~1 s window; follow-up: disable Exportar during refresh-started preview].
