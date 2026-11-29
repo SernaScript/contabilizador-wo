@@ -11,9 +11,10 @@ from PySide6.QtWidgets import QApplication, QLabel
 from contabilizador.exports.domain.readiness import Readiness
 from contabilizador.invoices.application.list_pending_documents import PendingDocuments
 from contabilizador.invoices.domain.mapping import LineMapping
+from contabilizador.invoices.domain.suggestion import MappingSource
 from contabilizador.shared import strings
 from contabilizador.ui import fonts, icons
-from contabilizador.ui.pages.invoices.delegates import CELL_PADDING, CHEVRON_SIZE
+from contabilizador.ui.pages.invoices.delegates import CELL_PADDING, CHEVRON_SIZE, CodeDelegate
 from contabilizador.ui.pages.invoices.model import Column, DocumentTreeModel, Role
 from contabilizador.ui.pages.invoices.rows import (
     FIELD_COST_CENTER,
@@ -939,3 +940,56 @@ def test_a_typical_product_stays_readable_next_to_the_ia_badge_at_the_narrowest_
     # el estilo aun resta su margen a cada lado al elidir
     margin = 2 * (view.tree.style().pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin) + 1)
     assert room.width() - margin >= QFontMetrics(view.tree.font()).horizontalAdvance("Cafetería")
+
+
+# La etiqueta tipica de la regla R14: la que debe leerse entera junto a la marca "IA"
+TYPICAL_PRODUCT = CodeItem("P-CAFE", "Cafetería")
+
+
+def _flagged_from(source: MappingSource):
+    """A document whose lines the assistant mapped to the typical product, taken from
+    ``source`` (a supplier default or the memory), not from an assignment."""
+    from dataclasses import replace
+
+    mapping = LineMapping(TYPICAL_PRODUCT.code, None)
+    flagged = make_pending_document(mappings=(mapping, mapping), by_assistant=True)
+    lines = tuple(
+        replace(line, suggestion=replace(line.suggestion, source=source)) for line in flagged.lines
+    )
+    return replace(flagged, lines=lines)
+
+
+@pytest.mark.parametrize("source", [MappingSource.SUPPLIER_DEFAULT, MappingSource.MEMORY])
+def test_a_flagged_suggested_product_stays_readable_next_to_the_ia_badge(
+    qtbot, plex, themed, source: MappingSource
+) -> None:
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
+
+    from contabilizador.ui.pages.invoices.delegates import assistant_geometry
+
+    view, model = _view(qtbot, _flagged_from(source))
+    products, cost_centers = CATALOG
+    model.set_catalog([*products, TYPICAL_PRODUCT], cost_centers, {})
+    index = _cell(view, 0, Column.PRODUCT, _cell(view, 0, 0))
+    assert index.data(Role.BY_ASSISTANT) is True
+    # el estrecho que el reparto permite es el piso de la columna (ventana de 1280 con panel)
+    cell = QRect(0, 0, COLUMN_FLOORS[Column.PRODUCT], 28)
+    text, badge = assistant_geometry(cell, view.tree.font(), chevron=False)
+    # lo que pinta el delegado de verdad: la opcion del arbol (con el tamano de icono que usa),
+    # texto, icono de procedencia si lo hay, tema
+    option = QStyleOptionViewItem()
+    view.tree.initViewItemOption(option)
+    option.rect = text
+    delegate = view.tree.itemDelegateForColumn(Column.PRODUCT)
+    assert isinstance(delegate, CodeDelegate)
+    delegate.initStyleOption(option, index)
+    room = view.tree.style().subElementRect(
+        QStyle.SubElement.SE_ItemViewItemText, option, view.tree
+    )
+
+    assert option.text == TYPICAL_PRODUCT.name
+    assert not text.intersects(badge)
+    # el estilo aun resta su margen a cada lado al elidir
+    margin = 2 * (view.tree.style().pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin) + 1)
+    assert room.width() - margin >= QFontMetrics(option.font).horizontalAdvance(option.text)

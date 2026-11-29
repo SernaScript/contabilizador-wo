@@ -1,12 +1,17 @@
 """Document tree model (invoice -> lines) and its recursive filter proxy."""
 
+from dataclasses import replace
+
+import pytest
 from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtGui import QColor, QIcon
 
 from contabilizador.invoices.domain.mapping import LineMapping
+from contabilizador.invoices.domain.suggestion import MappingSource
 from contabilizador.shared import strings
 from contabilizador.ui.pages.invoices.model import (
     HEADERS,
+    PROVENANCE_TEXT,
     Column,
     DocumentFilterProxy,
     DocumentTreeModel,
@@ -437,6 +442,31 @@ def test_model_exposes_by_assistant_role_on_line_rows(qapp) -> None:
     assert not model.index(0, Column.COST_CENTER, assistant).data(Role.BY_ASSISTANT)
     assert not model.index(0, Column.PRODUCT, plain).data(Role.BY_ASSISTANT)
     assert not model.index(0, Column.PRODUCT).data(Role.BY_ASSISTANT)  # fila de factura
+
+
+@pytest.mark.parametrize("source", [MappingSource.SUPPLIER_DEFAULT, MappingSource.MEMORY])
+def test_a_flagged_product_cell_shows_the_ia_badge_instead_of_the_provenance_icon(
+    qapp, source: MappingSource
+) -> None:
+    flagged = make_pending_document(
+        mappings=(LineMapping("P-PAPEL", "CC-1"), LineMapping("P-PAPEL", "CC-1")),
+        by_assistant=True,
+    )
+    lines = tuple(
+        replace(line, suggestion=replace(line.suggestion, source=source)) for line in flagged.lines
+    )
+    model = _model(replace(flagged, lines=lines), ready_document(invoice_id=2, cufe="cufe-2"))
+    product = model.index(0, Column.PRODUCT, model.index(0, 0))
+    cost_center = model.index(0, Column.COST_CENTER, model.index(0, 0))
+    plain = model.index(0, Column.PRODUCT, model.index(1, 0))
+
+    # La marca ya dice de donde viene: el icono solo le quitaria ancho al nombre
+    assert product.data(Qt.ItemDataRole.DecorationRole) is None
+    tooltip = product.data(Qt.ItemDataRole.ToolTipRole)
+    assert PROVENANCE_TEXT[source] in tooltip and strings.INVOICES_ASSISTANT_TOOLTIP in tooltip
+    # Sin marca en la celda, el icono sigue diciendo de donde sale el valor
+    assert isinstance(cost_center.data(Qt.ItemDataRole.DecorationRole), QIcon)
+    assert isinstance(plain.data(Qt.ItemDataRole.DecorationRole), QIcon)
 
 
 def test_assistant_cell_tooltip_explains_the_mark(qapp) -> None:
