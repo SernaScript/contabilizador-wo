@@ -290,7 +290,7 @@ def test_line_row_carries_by_assistant() -> None:
     assert LineRow.__dataclass_fields__["by_assistant"].default is False
 
 
-def test_optimistic_edit_clears_by_assistant() -> None:
+def test_optimistic_product_edit_clears_by_assistant_and_cost_center_edit_keeps_it() -> None:
     (row,) = rows_for(_assistant_document())
 
     edited = row.lines[0].with_value(FIELD_PRODUCT, "P-OTRO")
@@ -298,4 +298,6 @@ def test_optimistic_edit_clears_by_assistant() -> None:
 
     assert row.lines[0].by_assistant is True
     assert edited.by_assistant is False
-    assert other.by_assistant is False
+    # Como AssignDocumentMapping: solo el centro de costo conserva el producto del asistente
+    assert other.by_assistant is True
+    assert other.source is MappingSource.ASSIGNED

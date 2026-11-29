@@ -252,7 +252,7 @@ def test_a_line_edit_without_values_does_nothing(ctx: Context) -> None:
 
 def test_assign_document_mapping_stamps_origin(ctx: Context) -> None:
     invoice_id = ctx.add("a")
-    # una sugerencia previa con otro origen no debe imponerse al sello pedido
+    # linea 1: producto de la memoria del asistente; linea 2: defecto de un proveedor del usuario
     ctx.memory.remember(
         mapping_key_for(COMPANY, NIT, RESMA),
         LineMapping("P-01", "CC-9", origin=ChangeOrigin.ASSISTANT),
@@ -260,10 +260,71 @@ def test_assign_document_mapping_stamps_origin(ctx: Context) -> None:
 
     ctx.use_case.execute(COMPANY, [invoice_id], cost_center_code="CC-1")
 
-    assert {m.origin for m in ctx.memory.entries.values()} == {ChangeOrigin.USER}
-    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [ChangeOrigin.USER] * 2
+    # Solo el centro de costo: el producto sigue siendo del asistente, el otro del usuario
+    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [
+        ChangeOrigin.ASSISTANT,
+        ChangeOrigin.USER,
+    ]
+    assert ctx.memory.entries[mapping_key_for(COMPANY, NIT, RESMA)].origin is (
+        ChangeOrigin.ASSISTANT
+    )
+    assert ctx.memory.entries[mapping_key_for(COMPANY, NIT, TONER)].origin is ChangeOrigin.USER
 
     ctx.use_case.execute(COMPANY, [invoice_id], product_code="P-03", origin=ChangeOrigin.ASSISTANT)
+    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [ChangeOrigin.ASSISTANT] * 2
+    assert {m.origin for m in ctx.memory.entries.values()} == {ChangeOrigin.ASSISTANT}
+
+
+def test_a_product_edit_stamps_user_even_with_the_same_assistant_product(ctx: Context) -> None:
+    invoice_id = ctx.add("a")
+    ctx.memory.remember(
+        mapping_key_for(COMPANY, NIT, RESMA),
+        LineMapping("P-01", "CC-9", origin=ChangeOrigin.ASSISTANT),
+    )
+
+    # Elegir el producto, aunque sea el mismo, es la correccion manual que quita la marca
+    ctx.use_case.execute(COMPANY, [invoice_id], product_code="P-01")
+
+    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [ChangeOrigin.USER] * 2
+    assert {m.origin for m in ctx.memory.entries.values()} == {ChangeOrigin.USER}
+
+
+def test_a_cost_center_line_edit_keeps_the_assistant_origin_on_assignment_and_memory(
+    ctx: Context,
+) -> None:
+    invoice_id = ctx.add("a")
+    first, second = line_ids(ctx, invoice_id)
+    ctx.repo.assign_line(first, LineMapping("P-03", None, origin=ChangeOrigin.ASSISTANT))
+
+    ctx.use_case.execute_lines(COMPANY, [first, second], cost_center_code="CC-1")
+
+    # linea 1: producto asignado por el asistente; linea 2: defecto de un proveedor del usuario
+    assert ctx.assigned(invoice_id) == [LineMapping("P-03", "CC-1"), LineMapping("P-02", "CC-1")]
+    assert [m.origin for m in ctx.assigned(invoice_id) if m] == [
+        ChangeOrigin.ASSISTANT,
+        ChangeOrigin.USER,
+    ]
+    resma = ctx.memory.entries[mapping_key_for(COMPANY, NIT, RESMA)]
+    assert resma == LineMapping("P-03", "CC-1") and resma.origin is ChangeOrigin.ASSISTANT
+    assert ctx.memory.entries[mapping_key_for(COMPANY, NIT, TONER)].origin is ChangeOrigin.USER
+
+    ctx.use_case.execute_lines(COMPANY, [first], product_code="P-03")
+
+    stored = ctx.assigned(invoice_id)[0]
+    assert stored is not None and stored.origin is ChangeOrigin.USER
+    assert ctx.memory.entries[mapping_key_for(COMPANY, NIT, RESMA)].origin is ChangeOrigin.USER
+
+
+def test_a_cost_center_edit_keeps_an_assistant_supplier_default(ctx: Context) -> None:
+    suppliers = FakeSupplierConfigs(
+        SupplierConfig(COMPANY, NIT, "COMERCIALIZADORA", ("P-02",), "P-02", ChangeOrigin.ASSISTANT)
+    )
+    use_case = AssignDocumentMapping(ctx.repo, ctx.memory, suppliers, ctx.unit_of_work)
+    invoice_id = ctx.add("a")
+
+    use_case.execute(COMPANY, [invoice_id], cost_center_code="CC-1")
+
+    assert ctx.assigned(invoice_id) == [LineMapping("P-02", "CC-1")] * 2
     assert [m.origin for m in ctx.assigned(invoice_id) if m] == [ChangeOrigin.ASSISTANT] * 2
     assert {m.origin for m in ctx.memory.entries.values()} == {ChangeOrigin.ASSISTANT}
 

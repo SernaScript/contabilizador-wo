@@ -52,7 +52,9 @@ class AssignDocumentMapping:
 
         ``None`` or a blank value = no change for that field; with neither value this
         is a no-op. Everything is written in one transaction (manual change: the memory
-        is updated for every line that ends up with a product).
+        is updated for every line that ends up with a product). ``origin`` stamps the
+        written mapping, except that a line keeping a product the assistant produced
+        (only the cost center given) stays an assistant mapping.
 
         Raises:
             InvoiceNotFoundError: an id does not exist in the company. Nothing changes.
@@ -153,7 +155,12 @@ def _chosen(value: str | None) -> str | None:
 def _merge(
     current: MappingSuggestion, product: str | None, cost_center: str | None, origin: ChangeOrigin
 ) -> LineMapping:
+    """The field left out keeps its effective value. Keeping a product the assistant
+    produced keeps its origin: only setting the product (even to the same value) is the
+    manual correction that takes the assistant mark away."""
     effective = current.mapping
+    if product is None and current.by_assistant:
+        origin = ChangeOrigin.ASSISTANT
     return LineMapping(
         product if product is not None else (effective.product_code if effective else ""),
         cost_center

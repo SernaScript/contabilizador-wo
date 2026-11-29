@@ -431,6 +431,34 @@ def test_assign_lines_marks_lines_as_assistant(
     assert (lines[credit_note]["source"], lines[credit_note]["by_assistant"]) == ("memory", True)
 
 
+def test_a_cost_center_edit_in_the_app_keeps_the_assistant_mark_until_the_product_changes(
+    server: FastMCP, services: Services, seeded: int
+) -> None:
+    catalog(services, seeded)
+    suppliers = call_tool(server, "list_unconfigured_suppliers", {"company_id": seeded})
+    items = [
+        {"nit": s["nit"], "name": s["name"], "product_codes": ["P1"], "default_product_code": "P1"}
+        for s in suppliers
+    ]
+    assert write(server, "configure_suppliers", seeded, items=items)["applied"] is True
+    lines = list(pending_lines(server, seeded))
+    cufes = [d.invoice.document.cufe for d in services.list_pending.execute(seeded).documents]
+
+    # El usuario solo elige el centro de costo en Facturas
+    services.assign_document_mapping.execute_lines(seeded, lines, cost_center_code="CC1")
+
+    preview = services.preview_export.execute(seeded, cufes)
+    assert len(preview.exportable_cufes) == len(cufes)
+    assert preview.assistant_lines == len(lines) == 9
+    assert all(line["by_assistant"] for line in pending_lines(server, seeded).values())
+
+    # Elegir el producto, aunque sea el mismo, es la correccion manual que quita la marca
+    services.assign_document_mapping.execute_lines(seeded, lines, product_code="P1")
+
+    assert services.preview_export.execute(seeded, cufes).assistant_lines == 0
+    assert not any(line["by_assistant"] for line in pending_lines(server, seeded).values())
+
+
 def test_assign_lines_rejects_exported_document_lines(
     server: FastMCP, services: Services, seeded: int
 ) -> None:

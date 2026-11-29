@@ -136,14 +136,13 @@ class LineRow:
         return self.product_code if field == FIELD_PRODUCT else self.cost_center_code
 
     def with_value(self, field: str, code: str) -> LineRow:
-        """Optimistic copy of an edit: the value changes and the line becomes manual."""
+        """Optimistic copy of an edit: the value changes and the line becomes manual. Like
+        ``AssignDocumentMapping``, only a product edit takes the assistant mark away."""
         if field == FIELD_PRODUCT:
             return replace(
                 self, product_code=code, source=MappingSource.ASSIGNED, by_assistant=False
             )
-        return replace(
-            self, cost_center_code=code, source=MappingSource.ASSIGNED, by_assistant=False
-        )
+        return replace(self, cost_center_code=code, source=MappingSource.ASSIGNED)
 
 
 @dataclass(frozen=True, slots=True)
