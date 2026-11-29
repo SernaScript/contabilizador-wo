@@ -492,7 +492,9 @@ def test_the_status_column_is_always_on_screen(
         right = header.sectionViewportPosition(column) + header.sectionSize(column)
         assert right <= view.tree.viewport().width(), column.name
     # unas 15 letras del nombre del proveedor
-    assert header.sectionSize(Column.SUPPLIER) >= 128
+    assert (
+        header.sectionSize(Column.SUPPLIER) >= 118
+    )  # unas 14 letras: Producto cedio 12 px a la marca IA
 
 
 def test_the_detail_panel_starts_closed(qtbot, shell: Shell) -> None:

@@ -51,6 +51,7 @@ BADGE_RADIUS = 4
 LINE_LABEL_GAP = 8
 CHEVRON_SIZE = 12
 CHEVRON_LEAD = 4  # aire entre el texto y el chevron
+ASSISTANT_INSET = 4  # la marca "IA" respeta menos borde que el texto: la columna es estrecha
 CHEVRON_FADE = 8  # el texto largo se desvanece bajo el chevron: no se reserva ancho a la celda
 
 
@@ -67,17 +68,18 @@ class CodeDelegate(QStyledItemDelegate):
     catalog_missing = Signal(str)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: ModelIndex) -> None:
-        assistant = bool(index.data(Role.BY_ASSISTANT))
-        if assistant:
+        empty = bool(index.data(Role.IS_EMPTY))
+        chevron = empty or row_is_active(option.widget, index)
+        if index.data(Role.BY_ASSISTANT):
             # el codigo se elide antes de llegar a la marca, no pasa por debajo
+            text_rect, badge_rect = assistant_geometry(option.rect, option.font, chevron=chevron)
             text_option = QStyleOptionViewItem(option)
-            text_option.rect = option.rect.adjusted(0, 0, -_assistant_reserve(option), 0)
+            text_option.rect = text_rect
             super().paint(painter, text_option, index)
-            _paint_assistant_badge(painter, option)
+            paint_type_badge(painter, badge_rect, strings.INVOICES_ASSISTANT_BADGE, option.font)
         else:
             super().paint(painter, option, index)
-        empty = bool(index.data(Role.IS_EMPTY))
-        if empty or row_is_active(option.widget, index):
+        if chevron:
             _paint_chevron(painter, option, amber=empty)
 
     def createEditor(  # noqa: N802 - Qt API
@@ -214,19 +216,17 @@ class StatusDelegate(QStyledItemDelegate):
         return QSize(pill.width() + 2 * CELL_PADDING, max(base.height(), pill.height() + 6))
 
 
-def _assistant_reserve(option: QStyleOptionViewItem) -> int:
-    """Width the "IA" mark takes at the right of the cell, chevron included."""
-    badge = badge_size(strings.INVOICES_ASSISTANT_BADGE, option.font).width()
-    return badge + CELL_PADDING + CHEVRON_SIZE + CHEVRON_LEAD + CHEVRON_FADE
-
-
-def _paint_assistant_badge(painter: QPainter, option: QStyleOptionViewItem) -> None:
-    """Marca "IA" a la derecha de la celda, antes del chevron (que se reserva su sitio)."""
-    text = strings.INVOICES_ASSISTANT_BADGE
-    size = badge_size(text, option.font)
-    right = option.rect.right() - CELL_PADDING - CHEVRON_SIZE - CHEVRON_LEAD - CHEVRON_FADE
-    area = QRect(right - size.width() + 1, option.rect.top(), size.width(), option.rect.height())
-    paint_type_badge(painter, area, text, option.font)
+def assistant_geometry(rect: QRect, font: QFont, *, chevron: bool) -> tuple[QRect, QRect]:
+    """Text area and "IA" badge area of a flagged cell. One place for both so they cannot
+    drift: the badge sits at the right edge, left of the chevron gutter only when the chevron
+    is drawn, and the text ends before it."""
+    size = badge_size(strings.INVOICES_ASSISTANT_BADGE, font)
+    gutter = CHEVRON_SIZE + CHEVRON_LEAD + CHEVRON_FADE if chevron else 0
+    right = rect.right() - ASSISTANT_INSET - gutter
+    badge = QRect(right - size.width() + 1, rect.top(), size.width(), rect.height())
+    text = QRect(rect)
+    text.setRight(badge.left() - 1)
+    return text, badge
 
 
 def _badge_font(font: QFont) -> QFont:

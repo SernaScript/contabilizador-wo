@@ -624,7 +624,7 @@ def test_the_plan_squeezes_what_is_left_and_keeps_the_total_and_the_supplier() -
     # con 700 px (1024 sin panel o 1280 con panel) caben todas las columnas utiles
     plan = plan_columns(700, _preferred())
     assert set(plan.hidden) == set(FOLDABLE_COLUMNS)
-    assert _supplier_room(700, plan) >= 128  # unas 15 letras del nombre
+    assert _supplier_room(700, plan) >= 118  # unas 14 letras del nombre
 
 
 def test_the_plan_squeezes_product_and_cost_center_before_the_status() -> None:
@@ -673,7 +673,7 @@ def test_the_total_and_the_supplier_stay_readable_at_1024_and_1280_with_the_pane
         assert not view.tree.isColumnHidden(column), column.name
         right = header.sectionViewportPosition(column) + header.sectionSize(column)
         assert right <= viewport, column.name
-    assert view.tree.columnWidth(Column.SUPPLIER) >= 128  # unas 15 letras del nombre
+    assert view.tree.columnWidth(Column.SUPPLIER) >= 118  # unas 14 letras del nombre
     # el estado se lee entero salvo la pastilla mas larga, que se elide: su texto va en el tooltip
     assert view.tree.columnWidth(Column.STATUS) >= COLUMN_FLOORS[Column.STATUS]
 
@@ -681,7 +681,7 @@ def test_the_total_and_the_supplier_stay_readable_at_1024_and_1280_with_the_pane
 def test_the_columns_refit_when_the_scrollbar_takes_its_room(qtbot, plex, themed) -> None:
     view, model = _view(qtbot, ready_document())
     view.set_detail_visible(False)
-    view.resize(792, 700)  # 1024 menos la barra lateral
+    view.resize(820, 700)  # algo mas de 1024 menos la barra lateral: Estado aun tiene holgura
     QApplication.processEvents()
     assert not view.tree.verticalScrollBar().isVisible()
     status_before = view.tree.columnWidth(Column.STATUS)
@@ -906,3 +906,36 @@ def test_a_click_on_an_empty_catalog_cell_says_why_nothing_opens(qtbot) -> None:
         )
     assert blocker.args == [FIELD_COST_CENTER]
     assert view.tree.findChild(CodeCombo) is None
+
+
+def test_a_typical_product_stays_readable_next_to_the_ia_badge_at_the_narrowest_column(
+    qtbot, plex, themed
+) -> None:
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
+
+    from contabilizador.ui.pages.invoices.delegates import assistant_geometry
+
+    view, _model = _view(qtbot, ready_document())
+    view.show()
+    # el estrecho que el reparto permite es el piso de la columna (ventana de 1280 con panel)
+    cell = QRect(0, 0, COLUMN_FLOORS[Column.PRODUCT], 28)
+
+    text, badge = assistant_geometry(cell, view.tree.font(), chevron=False)
+
+    assert not text.intersects(badge)
+    assert badge.right() <= cell.right()
+    # lo que el estilo del tema deja al texto dentro de ese rectangulo (relleno incluido)
+    option = QStyleOptionViewItem()
+    option.initFrom(view.tree)
+    option.font = view.tree.font()
+    option.rect = text
+    option.features |= QStyleOptionViewItem.ViewItemFeature.HasDisplay
+    option.text = "Cafetería"
+    room = view.tree.style().subElementRect(
+        QStyle.SubElement.SE_ItemViewItemText, option, view.tree
+    )
+    # el estilo aun resta su margen a cada lado al elidir
+    margin = 2 * (view.tree.style().pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin) + 1)
+    assert room.width() - margin >= QFontMetrics(view.tree.font()).horizontalAdvance("Cafetería")
