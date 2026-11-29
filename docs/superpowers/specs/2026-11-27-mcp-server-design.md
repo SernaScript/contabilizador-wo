@@ -299,9 +299,11 @@ Asistente IA
   work on network shares, and `CONTABILIZADOR_DATA_DIR` / portable installs can point there.
   Write volume (one approved batch at a time) is low enough for the default rollback
   journal.
-- The app reloads the current page when the window becomes active again, and each page
-  reloads when shown. This way the data reflects what the assistant changed while the user
-  was in Claude.
+- The app reloads the current page when the user comes back from another application
+  (`QGuiApplication.applicationStateChanged` to `ApplicationActive`; closing one of the
+  app's own dialogs does not count), and each page reloads when shown. An open export sheet
+  previews again at that moment and never exports by itself (ruling R16). This way the data
+  reflects what the assistant changed while the user was in Claude.
 
 ### 7. Dependencies
 

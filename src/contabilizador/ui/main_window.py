@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
-from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -23,6 +23,7 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDragMoveEvent,
     QDropEvent,
+    QGuiApplication,
 )
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
@@ -222,6 +223,11 @@ class MainWindow(QMainWindow):
         onboarding.import_requested.connect(self.import_files)
 
         self.export_sheet.changed.connect(self._on_exported)
+        # Solo al volver de otra aplicacion: cerrar un dialogo propio tambien reactiva la
+        # ventana, y un refresco que falla en bucle abriria un error tras otro
+        app = QGuiApplication.instance()
+        if isinstance(app, QGuiApplication):
+            app.applicationStateChanged.connect(self._on_application_state_changed)
 
         self._connect_action("import_files", self.import_files)
         self._connect_action("import_folder", self.import_folder)
@@ -544,16 +550,20 @@ class MainWindow(QMainWindow):
         if geometry is None or not self.restoreGeometry(geometry):
             self.resize(DEFAULT_SIZE)
 
-    def changeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt API
-        super().changeEvent(event)
-        # Volver a la ventana tras trabajar con el asistente: lo que ve la persona es lo de ahora
-        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
-            current = self.current_page()
-            if current == PAGE_ONBOARDING:
-                if self._company_id is not None:
-                    self.onboarding_page.refresh()
-            elif current is not None:
-                self._refresh_page(current)
+    def _on_application_state_changed(self, state: Qt.ApplicationState) -> None:
+        """Back from another application (Claude, after working with the assistant): what
+        the person sees is what there is now. Closing a dialog of this app never gets here,
+        since the application stays active."""
+        if state != Qt.ApplicationState.ApplicationActive:
+            return
+        current = self.current_page()
+        if current == PAGE_ONBOARDING:
+            if self._company_id is not None:
+                self.onboarding_page.refresh()
+        elif current is not None:
+            self._refresh_page(current)
+        # La hoja de exportar es un dialogo encima de la pagina: su conteo tambien se pone al dia
+        self.export_sheet.refresh()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt API
         self._settings.window_geometry = self.saveGeometry()

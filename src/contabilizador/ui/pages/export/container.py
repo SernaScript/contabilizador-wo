@@ -204,6 +204,13 @@ class ExportSheetContainer(QObject):
             owner=self,
         )
 
+    def refresh(self) -> None:
+        """The person came back from another application (the assistant may have changed
+        the data): the open sheet previews again. It never exports by itself; an Exportar
+        click still being checked is checked again with the new data."""
+        if self._sheet is not None:
+            self._run_preview(export_after=self._export_after_preview)
+
     def set_company(self, company_id: int | None) -> None:
         """The window changed company: a sheet still being prepared for another company
         never opens (it would export that company's invoices over this one), and an open

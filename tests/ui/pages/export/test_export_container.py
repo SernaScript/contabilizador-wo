@@ -21,7 +21,10 @@ from contabilizador.exports.domain.errors import (
     ProblemKind,
 )
 from contabilizador.exports.domain.world_office import DocumentType
+from contabilizador.invoices.application.assign_line_mapping import LineAssignment
 from contabilizador.invoices.domain.document import DocumentKind
+from contabilizador.invoices.domain.mapping import LineMapping
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.ui.pages.export.container import ExportSheetContainer
 from contabilizador.ui.pages.export.view import ExportSheet
 from contabilizador.ui.settings import AppSettings
@@ -206,6 +209,70 @@ def test_opening_again_while_open_keeps_a_single_sheet(
     container.open(seed.company_id, [cufe])
 
     assert container.sheet is first
+
+
+def _assistant_assigns(seed: Seed, cufe: str) -> None:
+    """What the MCP server does from another process: maps the invoice's line."""
+    pending = seed.services.list_pending.execute(seed.company_id)
+    [document] = [d for d in pending.documents if d.invoice.document.cufe == cufe]
+    assignment = LineAssignment(document.lines[0].stored.id, LineMapping("P1", "CC1"))
+    seed.services.assign_mapping.execute(
+        seed.company_id, [assignment], origin=ChangeOrigin.ASSISTANT
+    )
+
+
+def test_refresh_re_runs_the_preview_of_the_open_sheet_and_never_exports(
+    seed: Seed, make_container: Callable[..., ExportSheetContainer]
+) -> None:
+    cufe = seed.invoice("fc-1", "5731")
+    container = make_container()
+    exported: list[Batch] = []
+    container.exported.connect(exported.append)
+    sheet = open_sheet(container, seed, cufe)
+    assert sheet.assistant_label.isHidden()
+
+    _assistant_assigns(seed, cufe)
+    container.refresh()
+
+    assert not sheet.assistant_label.isHidden()
+    assert sheet.assistant_label.text() == "1 línea asignada por la IA"
+    assert exported == [] and not sheet.is_success
+    assert seed.services.list_pending.execute(seed.company_id).documents
+
+
+def test_refresh_without_an_open_sheet_does_nothing(
+    seed: Seed, make_container: Callable[..., ExportSheetContainer]
+) -> None:
+    runner = DeferredRunner()
+    container = make_container(runner=runner)
+
+    container.refresh()
+
+    assert runner.jobs == []
+
+
+def test_refresh_keeps_a_pending_exportar_click(
+    qtbot, seed: Seed, make_container: Callable[..., ExportSheetContainer]
+) -> None:
+    cufe = seed.invoice("fc-1", "5731")
+    runner = DeferredRunner()
+    container = make_container(runner=runner)
+    container.open(seed.company_id, [cufe])
+    runner.run()
+    sheet = container.sheet
+    assert sheet is not None
+    exported: list[Batch] = []
+    container.exported.connect(exported.append)
+    sheet.rows[FC].start.setValue(7)
+    sheet.primary_button.click()  # Exportar primero verifica los numeros escritos
+    assert len(runner.jobs) == 1
+
+    container.refresh()  # la persona vuelve a la app mientras se verifica
+    runner.run()  # la verificacion vieja ya no cuenta
+    runner.run()  # la nueva verifica y exporta, como pidio el clic
+    runner.run()
+
+    assert [b.documents[0].cufe for b in exported] == [cufe]
 
 
 def test_exportar_writes_the_workbook_and_shows_what_was_exported(
