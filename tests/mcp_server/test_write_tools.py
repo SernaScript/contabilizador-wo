@@ -673,6 +673,24 @@ def test_an_error_after_applying_is_not_reported_as_a_data_change(
     assert services.list_products.execute(company_id) == []
 
 
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_a_batch_refuses_to_run_inside_an_open_unit_of_work(
+    services: Services, company_id: int, dry_run: bool
+) -> None:
+    calls: list[bool] = []
+
+    def apply() -> None:
+        calls.append(True)
+        services.save_product.execute(company_id, "P1", "Papel")
+
+    # Dentro de una transaccion ajena, el ensayo se uniria a ella y la confirmaria al salir
+    with services.unit_of_work.transaction(), pytest.raises(batch.NestedBatchError):
+        batch.run_batch(services, company_id, apply, dry_run=dry_run)
+
+    assert calls == []
+    assert services.list_products.execute(company_id) == []
+
+
 def _short_busy_timeout(dbapi_connection: Any, _record: Any) -> None:
     dbapi_connection.execute("PRAGMA busy_timeout=50")
 

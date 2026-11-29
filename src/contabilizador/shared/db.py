@@ -94,6 +94,11 @@ class SqlAlchemyUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory
 
+    @property
+    def in_transaction(self) -> bool:
+        """A unit of work is open here: a nested ``transaction()`` would join it."""
+        return _active_session(self._session_factory) is not None
+
     @contextmanager
     def transaction(self) -> Iterator[None]:
         if _active_session(self._session_factory) is not None:
