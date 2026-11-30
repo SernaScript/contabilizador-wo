@@ -62,3 +62,5 @@ Route evidence: the user chose subagent-driven execution on 2026-11-28 ("Vamonos
   R19 cost-center renames carry no IA mark (known gap; dry run lists them) [add origin to cost centers later]; R20 pending Exportar dropped on return [one extra click];
   R21 accepted residuals: exact Desktop entry compare, editor not hard-capped, "Papelería" elides by 2 px, CLI availability rechecked only on Claude Code connect/disconnect [polish];
   R22 parked: Exportar clicked while the refreshed preview is in flight uses the pre-refresh preview [~1 s window; follow-up: disable Exportar during refresh-started preview].
+- L17 (2026-11-29): "Crea también un .md en docs que muestre lo mismo" — docs/manual-asistente-ia.md + docs/images/asistente-ia (6917fc7).
+- L18 (2026-11-29): "Realicemos PR de esos cambios" — chain question answered "Un solo PR (Recomendado)" (size exception: ~7.1k authored lines, single commits over 400). Suite on 6917fc7: 1615 passed, ruff clean, pyright 0 errors. PR #1 feat/mcp → main holds a85a333..HEAD.
