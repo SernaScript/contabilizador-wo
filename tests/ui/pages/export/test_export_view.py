@@ -30,6 +30,7 @@ def make_state(
     skipped_text: str = "",
     mismatches: MismatchNotice | None = None,
     collisions: CollisionNotice | None = None,
+    assistant_text: str = "",
 ) -> ExportSheetState:
     return ExportSheetState(
         rows=rows,
@@ -38,6 +39,7 @@ def make_state(
         mismatches=mismatches,
         collisions=collisions,
         labels={},
+        assistant_text=assistant_text,
     )
 
 
@@ -474,3 +476,15 @@ def test_tab_walks_the_sheet_in_reading_order(qtbot, sheet: ExportSheet) -> None
         sheet.cancel_button,
         sheet.primary_button,
     ]
+
+
+def test_assistant_notice_does_not_block_export(sheet: ExportSheet) -> None:
+    sheet.set_state(make_state(assistant_text="3 líneas asignadas por la IA"))
+
+    assert sheet.assistant_label.text() == "3 líneas asignadas por la IA"
+    assert not sheet.assistant_label.isHidden()
+    assert sheet.primary_button.isEnabled()
+
+    sheet.set_state(make_state())
+
+    assert sheet.assistant_label.isHidden()

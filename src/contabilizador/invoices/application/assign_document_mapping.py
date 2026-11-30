@@ -18,6 +18,7 @@ from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.invoices.domain.normalization import mapping_key_for
 from contabilizador.invoices.domain.stored import StoredInvoice
 from contabilizador.invoices.domain.suggestion import MappingSuggestion
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.application.ports import SupplierConfigRepository
 
 
@@ -44,13 +45,16 @@ class AssignDocumentMapping:
         *,
         product_code: str | None = None,
         cost_center_code: str | None = None,
+        origin: ChangeOrigin = ChangeOrigin.USER,
     ) -> None:
         """Each line gets the given value, or keeps its current effective value for the
         field left out, so the memory remembers product and cost center together.
 
         ``None`` or a blank value = no change for that field; with neither value this
         is a no-op. Everything is written in one transaction (manual change: the memory
-        is updated for every line that ends up with a product).
+        is updated for every line that ends up with a product). ``origin`` stamps the
+        written mapping, except that a line keeping a product the assistant produced
+        (only the cost center given) stays an assistant mapping.
 
         Raises:
             InvoiceNotFoundError: an id does not exist in the company. Nothing changes.
@@ -63,7 +67,7 @@ class AssignDocumentMapping:
         with self._unit_of_work.transaction():
             # Se valida todo antes de escribir para no dejar documentos a medias
             invoices = [self._editable(company_id, i) for i in dict.fromkeys(invoice_ids)]
-            self._assign(company_id, invoices, product, cost_center)
+            self._assign(company_id, invoices, product, cost_center, origin)
 
     def execute_lines(
         self,
@@ -72,6 +76,7 @@ class AssignDocumentMapping:
         *,
         product_code: str | None = None,
         cost_center_code: str | None = None,
+        origin: ChangeOrigin = ChangeOrigin.USER,
     ) -> None:
         """Like ``execute``, for single lines: the field left out keeps the value the line
         has now, read inside the same transaction (never a copy of what a screen showed,
@@ -95,7 +100,7 @@ class AssignDocumentMapping:
                     invoice = self._editable_owner(company_id, line_id)
                     owners.update(dict.fromkeys((line.id for line in invoice.lines), invoice))
             invoices = list({owners[line_id].id: owners[line_id] for line_id in wanted}.values())
-            self._assign(company_id, invoices, product, cost_center, only=set(wanted))
+            self._assign(company_id, invoices, product, cost_center, origin, only=set(wanted))
 
     def _assign(
         self,
@@ -103,6 +108,7 @@ class AssignDocumentMapping:
         invoices: Sequence[StoredInvoice],
         product: str | None,
         cost_center: str | None,
+        origin: ChangeOrigin,
         *,
         only: Collection[int] | None = None,
     ) -> None:
@@ -115,7 +121,7 @@ class AssignDocumentMapping:
             for line in invoice.lines:
                 if only is not None and line.id not in only:
                     continue
-                mapping = _merge(current[line.id], product, cost_center)
+                mapping = _merge(current[line.id], product, cost_center, origin)
                 self._invoices.assign_line(line.id, mapping)
                 if mapping.product_code.strip():
                     self._memory.remember(
@@ -146,11 +152,19 @@ def _chosen(value: str | None) -> str | None:
     return value.strip() if value is not None and value.strip() else None
 
 
-def _merge(current: MappingSuggestion, product: str | None, cost_center: str | None) -> LineMapping:
+def _merge(
+    current: MappingSuggestion, product: str | None, cost_center: str | None, origin: ChangeOrigin
+) -> LineMapping:
+    """The field left out keeps its effective value. Keeping a product the assistant
+    produced keeps its origin: only setting the product (even to the same value) is the
+    manual correction that takes the assistant mark away."""
     effective = current.mapping
+    if product is None and current.by_assistant:
+        origin = ChangeOrigin.ASSISTANT
     return LineMapping(
         product if product is not None else (effective.product_code if effective else ""),
         cost_center
         if cost_center is not None
         else (effective.cost_center_code if effective else None),
+        origin,
     )

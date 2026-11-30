@@ -73,6 +73,7 @@ class InvoiceLineRow(Base):
     tax_percent: Mapped[Decimal] = mapped_column(DecimalText)
     product_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     cost_center_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mapping_origin: Mapped[str] = mapped_column(String(20), server_default="user")
 
     invoice: Mapped[InvoiceRow] = relationship(back_populates="lines")
 
@@ -87,3 +88,4 @@ class MappingMemoryRow(Base):
     normalized_description: Mapped[str] = mapped_column(Text)
     product_code: Mapped[str] = mapped_column(String(64))
     cost_center_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    origin: Mapped[str] = mapped_column(String(20), server_default="user")

@@ -11,8 +11,8 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from contabilizador.catalog.application.import_catalog import CatalogKind
+from contabilizador.composition import Services
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.desktop import show_in_file_manager
 from contabilizador.ui.errors import CONTEXT_CATALOG, CONTEXT_EXPORT, ErrorPresenter
 from contabilizador.ui.pages.catalogs.dialogs import FileDialogs, QtFileDialogs, downloads_folder

@@ -7,13 +7,16 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent
-from PySide6.QtWidgets import QLabel
+from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QDropEvent, QGuiApplication, QKeySequence
+from PySide6.QtWidgets import QApplication, QDialog, QLabel
 
+from contabilizador.composition import build_services
+from contabilizador.invoices.application.assign_line_mapping import LineAssignment
+from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.invoices.domain.status import InvoiceStatus
 from contabilizador.shared import strings
-from contabilizador.ui.composition import build_services
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.ui.main_window import DEFAULT_SIZE, PAGE_ONBOARDING, MainWindow
 from contabilizador.ui.pages.invoices.model import Column
 from contabilizador.ui.pages.onboarding.view import STEP_CATALOG, STEP_COMPANY
@@ -73,6 +76,7 @@ def test_first_run_shows_the_checklist_in_a_branded_window(qtbot, shell: Shell) 
         "catalogs",
         "batches",
         "company",
+        "assistant",
         "shortcuts",
     ]
 
@@ -163,6 +167,17 @@ def test_switching_company_reaches_the_export_sheet(
 
     # una hoja que aun se esta preparando para la empresa anterior ya no se abre
     assert calls == [(second,)]
+
+
+def test_sidebar_has_assistant_entry(qtbot, shell: Shell) -> None:
+    window = shell.build(qtbot)
+
+    item = window.sidebar.item("assistant")
+
+    assert item.key == "assistant"
+    assert item.text() == strings.NAV_ASSISTANT == "Asistente IA"
+    assert window.shortcut_actions["nav_assistant"].shortcut() == QKeySequence("Ctrl+6")
+    assert window.stack.indexOf(window.assistant_page) >= 0
 
 
 def test_sidebar_and_shortcuts_switch_pages(qtbot, shell: Shell) -> None:
@@ -480,7 +495,9 @@ def test_the_status_column_is_always_on_screen(
         right = header.sectionViewportPosition(column) + header.sectionSize(column)
         assert right <= view.tree.viewport().width(), column.name
     # unas 15 letras del nombre del proveedor
-    assert header.sectionSize(Column.SUPPLIER) >= 128
+    assert (
+        header.sectionSize(Column.SUPPLIER) >= 118
+    )  # unas 14 letras: Producto cedio 12 px a la marca IA
 
 
 def test_the_detail_panel_starts_closed(qtbot, shell: Shell) -> None:
@@ -573,6 +590,153 @@ def test_the_checklist_reads_its_progress_only_while_it_is_on_screen(
 
     window.company_switcher.set_current(first)
     assert checklist_reads() == [second, second, first]
+
+
+# --- datos frescos tras un cambio externo (el asistente escribe en la misma base) ------------
+
+
+def _application_state(state: Qt.ApplicationState) -> None:
+    """What Qt emits when the person switches to another application and back."""
+    app = QGuiApplication.instance()
+    assert isinstance(app, QGuiApplication)
+    app.applicationStateChanged.emit(state)
+
+
+def _return_to_the_app() -> None:
+    _application_state(Qt.ApplicationState.ApplicationActive)
+
+
+def test_returning_to_the_app_refreshes_the_current_page(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    window.navigate("suppliers")
+    calls = _spy(monkeypatch, window.suppliers_page, "refresh")
+    others = _spy(monkeypatch, window.catalogs_page, "refresh")
+    sheet = _spy(monkeypatch, window.export_sheet, "refresh")
+
+    _return_to_the_app()
+
+    assert len(calls) == 1
+    assert others == []
+    assert sheet == [()]  # sin hoja abierta no hace nada; con hoja, recalcula su vista previa
+
+
+def test_leaving_the_app_does_not_refresh(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    window.navigate("suppliers")
+    calls = _spy(monkeypatch, window.suppliers_page, "refresh")
+    sheet = _spy(monkeypatch, window.export_sheet, "refresh")
+
+    _application_state(Qt.ApplicationState.ApplicationInactive)
+
+    assert calls == [] and sheet == []
+
+
+def test_returning_without_a_company_refreshes_nothing(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = shell.build(qtbot)
+    calls = _spy(monkeypatch, window.onboarding_page, "refresh")
+
+    _return_to_the_app()
+
+    assert calls == []
+
+
+def test_closing_an_in_app_dialog_does_not_refresh(
+    qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    window.navigate("suppliers")
+    calls = _spy(monkeypatch, window.suppliers_page, "refresh")
+    sheet = _spy(monkeypatch, window.export_sheet, "refresh")
+    dialog = QDialog(window)
+    dialog.open()
+
+    dialog.reject()
+    # Al cerrar un modal Qt reactiva la ventana principal; la app nunca dejo de estar activa
+    monkeypatch.setattr(window, "isActiveWindow", lambda: True)
+    QApplication.sendEvent(window, QEvent(QEvent.Type.ActivationChange))
+
+    assert calls == [] and sheet == []
+
+
+def test_returning_with_the_export_sheet_open_re_runs_its_preview_without_exporting(
+    qtbot, shell: Shell, xml_fixtures_dir: Path
+) -> None:
+    company_id = shell.company()
+    services = shell.services
+    services.import_invoices.execute(company_id, [xml_fixtures_dir])
+    services.save_product.execute(company_id, "P1", "Papel")
+    services.save_cost_center.execute(company_id, "CC1", "Administracion")
+    pending = services.list_pending.execute(company_id)
+    [document] = [d for d in pending.documents if d.invoice.document.supplier_number == "1001"]
+    nit = document.invoice.document.supplier_nit
+    services.configure_supplier.execute(company_id, nit, "PROVEEDOR", ["P1"], "P1")
+    services.assign_document_mapping.execute(
+        company_id, [document.invoice.id], cost_center_code="CC1"
+    )
+    window = shell.build(qtbot)
+    window.export_sheet.open(company_id, [document.invoice.document.cufe])
+    sheet = window.export_sheet.sheet
+    assert sheet is not None and sheet.assistant_label.isHidden()
+    # El asistente, desde otro proceso, asigna la primera linea mientras la hoja sigue abierta
+    other = build_services(services.db_path)
+    try:
+        other.assign_mapping.execute(
+            company_id,
+            [LineAssignment(document.lines[0].stored.id, LineMapping("P1", "CC1"))],
+            origin=ChangeOrigin.ASSISTANT,
+        )
+    finally:
+        other.close()
+
+    _return_to_the_app()
+
+    assert sheet.assistant_label.text() == "1 línea asignada por la IA"
+    assert not sheet.is_success
+    assert services.list_batches.execute(company_id) == []
+
+
+def test_showing_a_page_refreshes_it(qtbot, shell: Shell, monkeypatch: pytest.MonkeyPatch) -> None:
+    shell.company()
+    window = shell.build(qtbot)
+    catalogs = _spy(monkeypatch, window.catalogs_page, "refresh")
+    assistant = _spy(monkeypatch, window.assistant_page, "refresh")
+
+    window.navigate("catalogs")
+    window.navigate("assistant")
+
+    assert len(catalogs) == 1
+    assert len(assistant) == 1
+
+
+def test_data_written_by_another_process_appears_after_returning_to_the_app(
+    qtbot, shell: Shell, tmp_path: Path
+) -> None:
+    company_id = shell.company()
+    window = shell.build(qtbot)
+    window.navigate("catalogs")
+    model = window.catalogs_page.view.model
+    assert model.total_count() == 0
+    # Otro proceso (el servidor MCP) abre la misma base y guarda un producto
+    other = build_services(tmp_path / "app.db")
+    try:
+        other.save_product.execute(company_id, "P9", "Producto nuevo")
+    finally:
+        other.close()
+
+    _return_to_the_app()
+
+    assert model.total_count() == 1
+    assert model.row_at(0) is not None
+    assert model.row_at(0).code == "P9"  # type: ignore[union-attr]
 
 
 def test_the_window_works_with_the_background_runner(

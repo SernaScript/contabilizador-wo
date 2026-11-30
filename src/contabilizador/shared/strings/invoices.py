@@ -91,6 +91,8 @@ HINT_CLICK_TO_CHOOSE = "Haz clic para elegir"
 PROVENANCE_MEMORY = "Sugerido por facturas anteriores"
 PROVENANCE_SUPPLIER_DEFAULT = "Producto por defecto del proveedor"
 PROVENANCE_MANUAL = "Asignado a mano"
+INVOICES_ASSISTANT_BADGE = "IA"
+INVOICES_ASSISTANT_TOOLTIP = "Asignado por la IA. Si lo cambias a mano, la marca desaparece."
 
 # --- Arbol de documentos ---------------------------------------------------
 ACTION_EXPAND_ALL = "Expandir todo"

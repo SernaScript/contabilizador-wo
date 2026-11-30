@@ -81,6 +81,16 @@ def test_consecutives_are_read_only_facts_with_an_explanation(qtbot) -> None:
     assert view.nc_value.text() == "12"
 
 
+def test_the_context_hint_states_the_length_limit(qtbot) -> None:
+    view = _view(qtbot)
+
+    hint = (
+        "Cuéntale al asistente cómo trabaja tu empresa. "
+        "Lo usa para elegir productos y centros de costo. Máximo 20.000 caracteres."
+    )
+    assert _texts(view)[hint].property("role") == "hint"
+
+
 def test_editing_enables_save_and_says_there_are_unsaved_changes(qtbot) -> None:
     view = _view(qtbot)
     view.show_company(DEMO, last_fc=1, last_nc=0)

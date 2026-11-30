@@ -23,15 +23,17 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDragMoveEvent,
     QDropEvent,
+    QGuiApplication,
 )
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
+from contabilizador.composition import Services
 from contabilizador.shared import strings
 from contabilizador.ui import actions
 from contabilizador.ui.branding import app_icon
-from contabilizador.ui.composition import Services
 from contabilizador.ui.dialogs.shortcuts_dialog import ShortcutsDialog
 from contabilizador.ui.errors import ErrorPresenter
+from contabilizador.ui.pages.assistant.container import AssistantContainer
 from contabilizador.ui.pages.batches import BatchesContainer
 from contabilizador.ui.pages.catalogs import CatalogsContainer
 from contabilizador.ui.pages.company.container import CompanyContainer
@@ -45,18 +47,26 @@ from contabilizador.ui.tasks import SyncTaskRunner, TaskContext, TaskRunner
 from contabilizador.ui.widgets import CompanySwitcher, DropOverlay, Sidebar, ToastHost
 from contabilizador.ui.widgets.drop_overlay import paths_from_mime
 
-PAGE_INVOICES, PAGE_SUPPLIERS, PAGE_CATALOGS, PAGE_BATCHES, PAGE_COMPANY = actions.PAGE_ORDER
+(
+    PAGE_INVOICES,
+    PAGE_SUPPLIERS,
+    PAGE_CATALOGS,
+    PAGE_BATCHES,
+    PAGE_COMPANY,
+    PAGE_ASSISTANT,
+) = actions.PAGE_ORDER
 PAGE_ONBOARDING = "onboarding"
 NAV_SHORTCUTS = "shortcuts"
 DEFAULT_SIZE = QSize(1280, 820)
 
-# Orden, texto e icono de la barra lateral (las teclas Ctrl/Cmd+1..5 siguen este orden)
+# Orden, texto e icono de la barra lateral (las teclas Ctrl/Cmd+1..6 siguen este orden)
 _NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
     (PAGE_INVOICES, strings.NAV_INVOICES, "invoices"),
     (PAGE_SUPPLIERS, strings.NAV_SUPPLIERS, "suppliers"),
     (PAGE_CATALOGS, strings.NAV_CATALOGS, "catalogs"),
     (PAGE_BATCHES, strings.NAV_BATCHES, "batches"),
     (PAGE_COMPANY, strings.NAV_COMPANY, "company"),
+    (PAGE_ASSISTANT, strings.NAV_ASSISTANT, "assistant"),
 )
 
 
@@ -148,6 +158,7 @@ class MainWindow(QMainWindow):
         self.catalogs_page = CatalogsContainer(services, runner, presenter, toasts)
         self.batches_page = BatchesContainer(services, runner, presenter, toasts, settings=settings)
         self.company_page = CompanyContainer(services, runner, presenter, toasts)
+        self.assistant_page = AssistantContainer(services, runner, presenter, toasts)
         self._pages: dict[str, QWidget] = {
             PAGE_ONBOARDING: self.onboarding_page,
             PAGE_INVOICES: self.invoices_page,
@@ -155,6 +166,7 @@ class MainWindow(QMainWindow):
             PAGE_CATALOGS: self.catalogs_page,
             PAGE_BATCHES: self.batches_page,
             PAGE_COMPANY: self.company_page,
+            PAGE_ASSISTANT: self.assistant_page,
         }
         for page in self._pages.values():
             self.stack.addWidget(page)
@@ -164,6 +176,7 @@ class MainWindow(QMainWindow):
             self.catalogs_page,
             self.batches_page,
             self.company_page,
+            self.assistant_page,
         )
         self.export_sheet = ExportSheetContainer(
             services, runner, presenter, toasts, settings=settings, parent=self
@@ -210,6 +223,11 @@ class MainWindow(QMainWindow):
         onboarding.import_requested.connect(self.import_files)
 
         self.export_sheet.changed.connect(self._on_exported)
+        # Solo al volver de otra aplicacion: cerrar un dialogo propio tambien reactiva la
+        # ventana, y un refresco que falla en bucle abriria un error tras otro
+        app = QGuiApplication.instance()
+        if isinstance(app, QGuiApplication):
+            app.applicationStateChanged.connect(self._on_application_state_changed)
 
         self._connect_action("import_files", self.import_files)
         self._connect_action("import_folder", self.import_folder)
@@ -250,6 +268,7 @@ class MainWindow(QMainWindow):
         from_sidebar = focused is not None and self.sidebar.isAncestorOf(focused)
         if key == PAGE_ONBOARDING:
             self._sync_onboarding()
+        self._refresh_page(key)
         self.stack.setCurrentWidget(self._pages[key])
         self.sidebar.set_active(key if key in actions.PAGE_ORDER else None)
         self._sync_toast_offset()
@@ -257,6 +276,14 @@ class MainWindow(QMainWindow):
         # entra al contenido de la pagina (y no al primer boton que encuentre Qt)
         if not from_sidebar:
             self._focus_content()
+
+    def _refresh_page(self, key: str) -> None:
+        """Reads a page again: the assistant (another process) writes to the same database, and
+        the clients' state changes outside the app. Pages keep what the person is typing."""
+        if key == PAGE_ASSISTANT or (key != PAGE_ONBOARDING and self._company_id is not None):
+            refresh = getattr(self._pages[key], "refresh", None)
+            if callable(refresh):
+                refresh()
 
     def _explain_needs_company(self) -> None:
         self.onboarding_page.explain_needs_company()
@@ -522,6 +549,21 @@ class MainWindow(QMainWindow):
         geometry = self._settings.window_geometry
         if geometry is None or not self.restoreGeometry(geometry):
             self.resize(DEFAULT_SIZE)
+
+    def _on_application_state_changed(self, state: Qt.ApplicationState) -> None:
+        """Back from another application (Claude, after working with the assistant): what
+        the person sees is what there is now. Closing a dialog of this app never gets here,
+        since the application stays active."""
+        if state != Qt.ApplicationState.ApplicationActive:
+            return
+        current = self.current_page()
+        if current == PAGE_ONBOARDING:
+            if self._company_id is not None:
+                self.onboarding_page.refresh()
+        elif current is not None:
+            self._refresh_page(current)
+        # La hoja de exportar es un dialogo encima de la pagina: su conteo tambien se pone al dia
+        self.export_sheet.refresh()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt API
         self._settings.window_geometry = self.saveGeometry()

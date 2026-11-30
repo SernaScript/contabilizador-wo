@@ -65,11 +65,13 @@ class ExportCandidate:
     """An imported document as the invoices module hands it to the export.
 
     ``line_mappings`` is parallel to ``document.lines``; ``None`` = line not mapped.
+    ``assistant_line_count``: lines whose effective mapping the assistant produced.
     """
 
     document: ParsedDocument
     status: InvoiceStatus
     line_mappings: tuple[LineMapping | None, ...]
+    assistant_line_count: int = 0
 
     def __post_init__(self) -> None:
         if len(self.line_mappings) != len(self.document.lines):

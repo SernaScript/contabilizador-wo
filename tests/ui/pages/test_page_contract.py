@@ -7,6 +7,7 @@ import inspect
 import pytest
 from PySide6.QtCore import Signal
 
+from contabilizador.ui.pages.assistant.container import AssistantContainer
 from contabilizador.ui.pages.batches import BatchesContainer
 from contabilizador.ui.pages.catalogs import CatalogsContainer
 from contabilizador.ui.pages.company.container import CompanyContainer
@@ -20,6 +21,7 @@ PAGES = (
     CatalogsContainer,
     BatchesContainer,
     CompanyContainer,
+    AssistantContainer,
     OnboardingContainer,
 )
 

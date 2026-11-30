@@ -109,7 +109,7 @@ FOLDABLE_COLUMNS = (Column.QUANTITY, Column.DUE_DATE, Column.ISSUE_DATE)
 # Hasta donde se estrecha cada columna cuando plegar no basta. El texto largo se elide (su
 # tooltip lo dice entero); un numero no se parte, asi que el importe cede casi nada.
 COLUMN_FLOORS: dict[Column, int] = {
-    Column.PRODUCT: 88,
+    Column.PRODUCT: 100,  # "Cafetería" cabe entera junto a la marca "IA" (test_view)
     Column.COST_CENTER: 104,  # el encabezado "Centro de costo" y los nombres cortos caben enteros
     Column.STATUS: 144,  # las pastillas cortas caben enteras; solo se elide la mas larga
     Column.TOTAL: 92,  # "$ 12.345.678"

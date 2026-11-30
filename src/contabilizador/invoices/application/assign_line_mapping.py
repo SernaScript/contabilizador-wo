@@ -1,7 +1,7 @@
 """Use case: assign product and cost center to document lines."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from contabilizador.invoices.application.errors import (
     DocumentNotEditableError,
@@ -15,6 +15,7 @@ from contabilizador.invoices.application.ports import (
 from contabilizador.invoices.domain.mapping import LineMapping, MappingKey
 from contabilizador.invoices.domain.normalization import mapping_key_for
 from contabilizador.invoices.domain.stored import StoredInvoice
+from contabilizador.shared.origin import ChangeOrigin
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,13 +39,19 @@ class AssignLineMapping:
         self._unit_of_work = unit_of_work
 
     def execute(
-        self, company_id: int, assignments: Sequence[LineAssignment], *, remember: bool = True
+        self,
+        company_id: int,
+        assignments: Sequence[LineAssignment],
+        *,
+        remember: bool = True,
+        origin: ChangeOrigin = ChangeOrigin.USER,
     ) -> None:
         """Assign every line (bulk apply = several assignments) in one transaction.
 
         ``remember`` (manual change by the user) also updates the mapping memory so the
         next document of the same supplier item gets the same suggestion. Mappings
         without product (cost center only) are stored on the line but never remembered.
+        ``origin`` is stamped on the line and on the memory entry.
 
         Raises:
             LineNotFoundError: a line does not exist in the company. Nothing is changed.
@@ -54,10 +61,11 @@ class AssignLineMapping:
             # Se valida todo antes de escribir para no dejar asignaciones a medias
             keys = self._memory_keys(company_id, assignments)
             for item, key in zip(assignments, keys, strict=True):
-                self._invoices.assign_line(item.line_id, item.mapping)
+                mapping = replace(item.mapping, origin=origin) if item.mapping else None
+                self._invoices.assign_line(item.line_id, mapping)
                 # sin producto no hay nada util que recordar
-                if remember and item.mapping is not None and item.mapping.product_code.strip():
-                    self._memory.remember(key, item.mapping)
+                if remember and mapping is not None and mapping.product_code.strip():
+                    self._memory.remember(key, mapping)
 
     def _memory_keys(
         self, company_id: int, assignments: Sequence[LineAssignment]

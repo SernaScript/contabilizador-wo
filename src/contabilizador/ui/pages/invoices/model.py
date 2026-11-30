@@ -97,6 +97,7 @@ class Role(IntEnum):
     EDITOR_ITEMS = _USER_ROLE + 10
     FIELD = _USER_ROLE + 11
     IS_EMPTY = _USER_ROLE + 12  # celda editable sin valor: invita a elegir
+    BY_ASSISTANT = _USER_ROLE + 13  # el mapeo lo puso la IA: el delegado pinta la marca
 
 
 PROVENANCE_ICONS = {
@@ -476,15 +477,22 @@ class DocumentTreeModel(QAbstractItemModel):
             return self._cell_label(field, code) if code else strings.ACTION_CHOOSE
         if role == Qt.ItemDataRole.ForegroundRole:
             return QColor(TOKENS.incomplete) if not code else None
+        flagged = line.by_assistant and field == FIELD_PRODUCT
+        if role == Role.BY_ASSISTANT:
+            return flagged
         if not code:
             return strings.editable_cell_tooltip(None, empty=True) if tooltip else None
+        # Con la marca "IA" sobra el icono de procedencia: le quitaria al nombre el ancho que
+        # necesita para leerse entero; la procedencia sigue en el tooltip
         if role == Qt.ItemDataRole.DecorationRole and line.source in PROVENANCE_ICONS:
-            return icons.icon(PROVENANCE_ICONS[line.source], TOKENS.slate, 14)
+            return None if flagged else icons.icon(PROVENANCE_ICONS[line.source], TOKENS.slate, 14)
         if tooltip:
             # texto completo (la celda puede elidir), de donde sale el valor y que se puede cambiar
             provenance = PROVENANCE_TEXT.get(line.source)
             display = self._display_code(field, code)
             held = f"{display}\n{provenance}" if provenance else display
+            if flagged:
+                held = f"{held}\n{strings.INVOICES_ASSISTANT_TOOLTIP}"
             return strings.editable_cell_tooltip(held)
         return None
 

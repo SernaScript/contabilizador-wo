@@ -77,6 +77,8 @@ class ExportSheetState:
     mismatches / collisions: ``None`` when there is nothing to decide. The mismatches
         are listed even while they are left out of the counts.
     labels: human label of every requested document by CUFE (for error messages).
+    assistant_text: sentence counting the lines the assistant mapped (empty when none);
+        informative, it never blocks the export.
     """
 
     rows: tuple[TypeRow, ...]
@@ -85,6 +87,7 @@ class ExportSheetState:
     mismatches: MismatchNotice | None
     collisions: CollisionNotice | None
     labels: Mapping[str, str]
+    assistant_text: str = ""
 
 
 def document_label(assessment: DocumentAssessment) -> str:
@@ -123,6 +126,11 @@ def build_state(
         mismatches=_mismatch_notice(everything.mismatches, labels),
         collisions=collision_notice(preview.plan.collisions),
         labels=labels,
+        assistant_text=(
+            strings.export_assistant_lines(preview.assistant_lines)
+            if preview.assistant_lines
+            else ""
+        ),
     )
 
 

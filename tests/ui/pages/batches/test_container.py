@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import Qt
 
+from contabilizador.composition import Services
 from contabilizador.exports.domain.batch import Batch
 from contabilizador.exports.domain.errors import DocumentAlreadyReleasedError
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import CONTEXT_EXPORT
 from contabilizador.ui.pages.batches.container import BatchesContainer
 from contabilizador.ui.pages.batches.rows import ranges_sentence, void_plan

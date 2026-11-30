@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import pytest
 from PySide6.QtWidgets import QWidget
 
-from contabilizador.ui.composition import Services, build_services
+from contabilizador.composition import Services, build_services
 from contabilizador.ui.tasks import SyncTaskRunner
 from contabilizador.ui.widgets.toast import ToastHost
 from tests.ui.pages.company.support import DeferredRunner, RecordingPresenter

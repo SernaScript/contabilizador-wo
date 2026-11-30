@@ -12,6 +12,7 @@ from openpyxl import load_workbook
 from PySide6.QtCore import Qt
 
 from contabilizador.catalog.application.import_catalog import CatalogKind
+from contabilizador.composition import build_services
 from contabilizador.exports.domain.readiness import Readiness
 from contabilizador.exports.domain.world_office import (
     HEADER_COLUMNS,
@@ -20,7 +21,6 @@ from contabilizador.exports.domain.world_office import (
     DocumentType,
 )
 from contabilizador.shared import strings
-from contabilizador.ui.composition import build_services
 from contabilizador.ui.main_window import PAGE_ONBOARDING, MainWindow
 from contabilizador.ui.pages.invoices.model import Column
 from contabilizador.ui.pages.onboarding.view import STEP_CATALOG, STEP_COMPANY, STEP_IMPORT

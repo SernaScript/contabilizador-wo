@@ -45,6 +45,7 @@ ICON_ALIASES: dict[str, str] = {
     "catalogs": "book-open",
     "batches": "layers",
     "company": "building-2",
+    "assistant": "sparkles",
     "settings": "settings",
     "keyboard": "keyboard",
     "export": "download",

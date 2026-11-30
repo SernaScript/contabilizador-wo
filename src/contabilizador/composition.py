@@ -32,6 +32,7 @@ from contabilizador.companies.application.use_cases import (
     CreateCompany,
     DeleteCompany,
     ListCompanies,
+    SetCompanyContext,
     UpdateCompany,
 )
 from contabilizador.companies.infrastructure.repository import SqlAlchemyCompanyRepository
@@ -88,14 +89,17 @@ class Services:
     """Every use case the screens call, plus the repositories some dialogs read."""
 
     engine: Engine
+    db_path: Path
     companies: CompanyRepository
     suppliers: SupplierConfigRepository
     products: ProductRepository
     cost_centers: CostCenterRepository
     invoices: InvoiceRepository
+    unit_of_work: SqlAlchemyUnitOfWork
     # Empresas
     create_company: CreateCompany
     update_company: UpdateCompany
+    set_company_context: SetCompanyContext
     list_companies: ListCompanies
     delete_company: DeleteCompany
     # Proveedores
@@ -149,13 +153,16 @@ def build_services(db_path: Path) -> Services:
     candidates = InvoiceExportCandidateSource(invoices, memory, suppliers)
     return Services(
         engine=engine,
+        db_path=db_path,
         companies=companies,
         suppliers=suppliers,
         products=products,
         cost_centers=cost_centers,
         invoices=invoices,
+        unit_of_work=unit_of_work,
         create_company=CreateCompany(companies),
         update_company=UpdateCompany(companies),
+        set_company_context=SetCompanyContext(companies),
         list_companies=ListCompanies(companies),
         delete_company=DeleteCompany(companies),
         configure_supplier=ConfigureSupplier(suppliers),

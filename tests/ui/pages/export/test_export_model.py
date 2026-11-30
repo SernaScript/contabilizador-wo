@@ -1,6 +1,7 @@
 """Export sheet view-model: pure translation of a preview into what the sheet shows."""
 
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -429,3 +430,16 @@ def test_destination_always_ends_in_xlsx() -> None:
     assert with_xlsx_suffix(folder / "lote") == folder / "lote.xlsx"
     assert with_xlsx_suffix(folder / "lote.XLSX") == folder / "lote.XLSX"
     assert with_xlsx_suffix(folder / "lote.v2") == folder / "lote.v2.xlsx"
+
+
+def test_export_state_shows_assistant_lines_notice() -> None:
+    ranges = {FC: ConsecutiveRange(FC, 1, 1)}
+    preview = preview_of(assessed("fc-1", "1"), ranges=ranges)
+
+    assert build_state(replace(preview, assistant_lines=3)).assistant_text == (
+        "3 líneas asignadas por la IA"
+    )
+    assert build_state(replace(preview, assistant_lines=1)).assistant_text == (
+        "1 línea asignada por la IA"
+    )
+    assert build_state(preview).assistant_text == ""

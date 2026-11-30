@@ -9,8 +9,8 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QApplication, QWidget
 
 from contabilizador.companies.application.use_cases import CreateCompany
+from contabilizador.composition import Services
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.pages.company.form import CompanyValues
 from contabilizador.ui.pages.company.new_company_dialog import NewCompanyDialog
 from contabilizador.ui.pages.company.new_company_flow import NewCompanyFlow

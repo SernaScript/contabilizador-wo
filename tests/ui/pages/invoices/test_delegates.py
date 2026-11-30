@@ -239,3 +239,51 @@ def test_the_status_column_is_wide_enough_for_the_longest_pill(qtbot) -> None:
     )
 
     assert status_column_width(tree.font()) == longest + 2 * CELL_PADDING
+
+
+def test_code_delegate_paints_badge_for_assistant_lines(qtbot, monkeypatch) -> None:
+    from contabilizador.invoices.domain.mapping import LineMapping
+    from contabilizador.ui.pages.invoices import delegates
+    from tests.ui.factories import make_pending_document
+
+    calls: list[str] = []
+    real = delegates.paint_type_badge
+
+    def spy(painter, rect, text, font):
+        calls.append(text)
+        return real(painter, rect, text, font)
+
+    monkeypatch.setattr(delegates, "paint_type_badge", spy)
+    assistant = make_pending_document(
+        mappings=(LineMapping("P-PAPEL", "CC-1"), LineMapping("P-PAPEL", "CC-1")),
+        by_assistant=True,
+    )
+    tree, _model = _tree(qtbot, assistant, ready_document(invoice_id=2, cufe="cufe-2"))
+    proxy = tree.model()
+    delegate = CodeDelegate(tree)
+
+    _paint(delegate, proxy.index(0, Column.PRODUCT, proxy.index(0, 0)))
+    assert calls == [strings.INVOICES_ASSISTANT_BADGE]
+    _paint(delegate, proxy.index(0, Column.PRODUCT, proxy.index(1, 0)))
+    assert calls == [strings.INVOICES_ASSISTANT_BADGE]
+
+
+def test_assistant_geometry_reserves_the_chevron_gutter_only_when_it_is_drawn() -> None:
+    from PySide6.QtGui import QFont
+
+    from contabilizador.ui.pages.invoices.delegates import (
+        ASSISTANT_INSET,
+        assistant_geometry,
+    )
+
+    cell = QRect(0, 0, 160, 28)
+    font = QFont()
+
+    text, badge = assistant_geometry(cell, font, chevron=False)
+    text_hover, badge_hover = assistant_geometry(cell, font, chevron=True)
+
+    assert badge.right() == cell.right() - ASSISTANT_INSET  # sin chevron, pegada al borde
+    assert badge_hover.right() < badge.right()  # con chevron, a su izquierda
+    assert text_hover.width() < text.width()
+    assert not text.intersects(badge)
+    assert not text_hover.intersects(badge_hover)

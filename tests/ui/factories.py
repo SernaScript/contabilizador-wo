@@ -26,6 +26,7 @@ def make_pending_document(
     supplier_configured: bool = True,
     mappings: tuple[LineMapping | None, ...] | None = None,
     payable_amount: Decimal | None = None,
+    by_assistant: bool = False,
     **overrides: object,
 ) -> PendingDocument:
     """Two-line document (see ``make_document``); ``mappings`` is parallel to its lines."""
@@ -47,7 +48,9 @@ def make_pending_document(
         PendingLine(
             line,
             MappingSuggestion(
-                mapping, MappingSource.MEMORY if mapping is not None else MappingSource.NONE
+                mapping,
+                MappingSource.MEMORY if mapping is not None else MappingSource.NONE,
+                by_assistant and mapping is not None,
             ),
         )
         for line, mapping in zip(stored_lines, chosen, strict=True)

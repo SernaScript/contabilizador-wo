@@ -24,6 +24,7 @@ from typing import Any
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QWidget
 
+from contabilizador.composition import Services
 from contabilizador.exports.application.export_batch import ExportRequest
 from contabilizador.exports.application.preview_export import ExportPreview, PreviewExport
 from contabilizador.exports.domain.batch import Batch
@@ -35,7 +36,6 @@ from contabilizador.exports.domain.errors import (
 )
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import CONTEXT_EXPORT, ErrorPresentation, ErrorPresenter
 from contabilizador.ui.pages.export.desktop import (
     DestinationChooser,
@@ -203,6 +203,14 @@ class ExportSheetContainer(QObject):
             on_error=lambda error: self._on_opening_failed(token, error),
             owner=self,
         )
+
+    def refresh(self) -> None:
+        """The person came back from another application (the assistant may have changed
+        the data): the open sheet previews again and never exports by itself. An Exportar
+        click still being checked is dropped: the person sees the new preview and clicks
+        again (ruling R20)."""
+        if self._sheet is not None:
+            self._run_preview(export_after=False)
 
     def set_company(self, company_id: int | None) -> None:
         """The window changed company: a sheet still being prepared for another company

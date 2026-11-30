@@ -108,6 +108,7 @@ class LineRow:
     cost_center_code: str | None
     source: MappingSource
     problems: tuple[ExportProblem, ...] = ()
+    by_assistant: bool = False
 
     @property
     def is_suggested(self) -> bool:
@@ -135,9 +136,12 @@ class LineRow:
         return self.product_code if field == FIELD_PRODUCT else self.cost_center_code
 
     def with_value(self, field: str, code: str) -> LineRow:
-        """Optimistic copy of an edit: the value changes and the line becomes manual."""
+        """Optimistic copy of an edit: the value changes and the line becomes manual. Like
+        ``AssignDocumentMapping``, only a product edit takes the assistant mark away."""
         if field == FIELD_PRODUCT:
-            return replace(self, product_code=code, source=MappingSource.ASSIGNED)
+            return replace(
+                self, product_code=code, source=MappingSource.ASSIGNED, by_assistant=False
+            )
         return replace(self, cost_center_code=code, source=MappingSource.ASSIGNED)
 
 
@@ -236,6 +240,7 @@ def _line_row(pending: PendingLine, number: int, problems: Sequence[ExportProble
         product_code=(mapping.product_code or None) if mapping else None,
         cost_center_code=(mapping.cost_center_code or None) if mapping else None,
         source=pending.suggestion.source,
+        by_assistant=pending.suggestion.by_assistant,
         problems=tuple(problem for problem in problems if problem.line_number == number),
     )
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QWidget
 
-from contabilizador.ui.composition import Services, build_services
+from contabilizador.composition import Services, build_services
 from contabilizador.ui.tasks import SyncTaskRunner
 from contabilizador.ui.widgets import ToastHost
 from tests.ui.pages.catalogs.support import FakeDialogs, RecordingPresenter

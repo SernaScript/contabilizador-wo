@@ -10,6 +10,7 @@ from contabilizador.invoices.application.errors import (
 )
 from contabilizador.invoices.domain.mapping import LineMapping, MappingKey
 from contabilizador.invoices.domain.status import InvoiceStatus
+from contabilizador.shared.origin import ChangeOrigin
 from tests.invoices.application.fakes import (
     FakeInvoiceRepository,
     FakeMappingMemory,
@@ -170,3 +171,34 @@ def test_lines_of_the_same_document_load_it_once(repo: FakeInvoiceRepository) ->
     )
 
     assert repo.get_by_line_calls == 1
+
+
+def test_assign_line_mapping_stamps_origin_on_line_and_memory(
+    repo: FakeInvoiceRepository,
+) -> None:
+    memory = FakeMappingMemory()
+    first, _ = line_ids(repo)
+    assign_use_case(repo, memory).execute(
+        COMPANY,
+        [LineAssignment(first, LineMapping("P-01", "CC-ADM"))],
+        origin=ChangeOrigin.ASSISTANT,
+    )
+    stored = repo.get_by_cufe(COMPANY, "a")
+    assert stored is not None
+    assert stored.lines[0].assigned is not None
+    assert stored.lines[0].assigned.origin is ChangeOrigin.ASSISTANT
+    assert [m.origin for m in memory.entries.values()] == [ChangeOrigin.ASSISTANT]
+
+
+def test_manual_assignment_resets_origin_to_user(repo: FakeInvoiceRepository) -> None:
+    memory = FakeMappingMemory()
+    first, _ = line_ids(repo)
+    use_case = assign_use_case(repo, memory)
+    mapping = LineMapping("P-01", "CC-ADM")
+    use_case.execute(COMPANY, [LineAssignment(first, mapping)], origin=ChangeOrigin.ASSISTANT)
+    use_case.execute(COMPANY, [LineAssignment(first, mapping)])
+    stored = repo.get_by_cufe(COMPANY, "a")
+    assert stored is not None
+    assert stored.lines[0].assigned is not None
+    assert stored.lines[0].assigned.origin is ChangeOrigin.USER
+    assert [m.origin for m in memory.entries.values()] == [ChangeOrigin.USER]

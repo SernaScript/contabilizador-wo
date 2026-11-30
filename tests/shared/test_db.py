@@ -68,6 +68,19 @@ def test_unit_of_work_rolls_back_every_write_on_error(tmp_path: Path) -> None:
     engine.dispose()
 
 
+def test_unit_of_work_says_whether_one_is_open(tmp_path: Path) -> None:
+    engine, session_factory = _counter_table(tmp_path)
+    unit_of_work = SqlAlchemyUnitOfWork(session_factory)
+    other = SqlAlchemyUnitOfWork(create_session_factory(engine))
+
+    assert not unit_of_work.in_transaction
+    with unit_of_work.transaction():
+        assert unit_of_work.in_transaction
+        assert not other.in_transaction  # otra fabrica de sesiones, otra transaccion
+    assert not unit_of_work.in_transaction
+    engine.dispose()
+
+
 def test_unit_of_work_commits_writes_together(tmp_path: Path) -> None:
     engine, session_factory = _counter_table(tmp_path)
     with SqlAlchemyUnitOfWork(session_factory).transaction():

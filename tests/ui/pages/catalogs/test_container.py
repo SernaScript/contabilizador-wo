@@ -12,8 +12,8 @@ from PySide6.QtWidgets import QApplication
 
 from contabilizador.catalog.application.import_catalog import CatalogKind
 from contabilizador.catalog.domain.catalog import CostCenter, Product
+from contabilizador.composition import Services
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services
 from contabilizador.ui.errors import CONTEXT_CATALOG, CONTEXT_EXPORT
 from contabilizador.ui.pages.catalogs.container import CatalogsContainer
 from contabilizador.ui.pages.catalogs.model import ACTION_COLUMN

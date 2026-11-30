@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from contabilizador.catalog.domain.catalog import CostCenter, Product
 from contabilizador.catalog.infrastructure.orm import CostCenterModel, ProductModel
+from contabilizador.shared.db import read_session, write_session
 
 
 class _SqlAlchemyCodeNameRepository[
@@ -36,12 +37,12 @@ class _SqlAlchemyCodeNameRepository[
         session.flush()
 
     def get(self, company_id: int, code: str) -> EntityT | None:
-        with self._session_factory() as session:
+        with read_session(self._session_factory) as session:
             model = self._find(session, company_id, code)
             return self._entity(model.company_id, model.code, model.name) if model else None
 
     def list_by_company(self, company_id: int) -> list[EntityT]:
-        with self._session_factory() as session:
+        with read_session(self._session_factory) as session:
             stmt = (
                 select(self._model)
                 .where(self._model.company_id == company_id)
@@ -54,17 +55,15 @@ class _SqlAlchemyCodeNameRepository[
 
     def _save_all(self, items: Iterable[EntityT]) -> None:
         # Una sola transaccion: si algo falla no queda importacion parcial
-        with self._session_factory() as session:
+        with write_session(self._session_factory) as session:
             for item in items:
                 self._upsert(session, item)
-            session.commit()
 
     def delete(self, company_id: int, code: str) -> None:
-        with self._session_factory() as session:
+        with write_session(self._session_factory) as session:
             model = self._find(session, company_id, code)
             if model is not None:
                 session.delete(model)
-                session.commit()
 
 
 class SqlAlchemyProductRepository(_SqlAlchemyCodeNameRepository[ProductModel, Product]):

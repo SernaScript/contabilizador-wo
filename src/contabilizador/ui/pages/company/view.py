@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QStackedWidget,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from contabilizador.companies.application.use_cases import MAX_AI_CONTEXT_CHARS
 from contabilizador.shared import strings
 from contabilizador.ui.pages.company.form import SECTION_GAP, CompanyForm, CompanyValues
 from contabilizador.ui.theme import (
@@ -43,10 +45,13 @@ def _consecutive_text(last_used: int) -> str:
 class CompanyView(QWidget):
     save_requested = Signal(object)  # CompanyValues
     create_company_requested = Signal()
+    context_save_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._busy = False
+        self._context_busy = False
+        self._context_baseline = ""
         self.title_label = make_label(strings.COMPANY_PAGE_TITLE, role="page-title")
         self.purpose_label = make_label(strings.COMPANY_PAGE_PURPOSE, role="purpose")
         self.form = CompanyForm()
@@ -58,6 +63,12 @@ class CompanyView(QWidget):
         self.save_button.setProperty("variant", "primary")
         self.save_button.setAutoDefault(True)
         self.save_button.setEnabled(False)
+        self.context_editor = QPlainTextEdit()
+        self.context_editor.setPlaceholderText(strings.COMPANY_AI_CONTEXT_OUTLINE)
+        self.context_editor.setMinimumHeight(220)
+        self.context_save_button = QPushButton(strings.COMPANY_AI_CONTEXT_SAVE)
+        self.context_save_button.setProperty("variant", "primary")
+        self.context_save_button.setEnabled(False)
         self.empty_state = EmptyState(
             "company",
             strings.COMPANY_EMPTY_TITLE,
@@ -79,6 +90,8 @@ class CompanyView(QWidget):
         self.form.edited.connect(self._sync_save)
         self.form.submitted.connect(self._on_submitted)
         self.save_button.clicked.connect(self._request_save)
+        self.context_editor.textChanged.connect(self._sync_context_save)
+        self.context_save_button.clicked.connect(self._request_context_save)
         self.empty_state.action_triggered.connect(self.create_company_requested)
 
     # --- construccion -------------------------------------------------------
@@ -112,6 +125,8 @@ class CompanyView(QWidget):
         column_layout.addWidget(self._build_consecutives())
         column_layout.addSpacing(SECTION_GAP)
         column_layout.addWidget(self._build_save_bar())
+        column_layout.addSpacing(SECTION_GAP)
+        column_layout.addWidget(self._build_context())
         column_layout.addStretch(1)
         content = QWidget()
         content.setLayout(self._in_column(column))
@@ -131,6 +146,23 @@ class CompanyView(QWidget):
         layout.addStretch(1)
         layout.addWidget(self.save_button)
         return bar
+
+    def _build_context(self) -> QWidget:
+        section = QWidget()
+        layout = QVBoxLayout(section)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
+        layout.addWidget(make_label(strings.COMPANY_AI_CONTEXT_TITLE, role="section"))
+        hint = make_label(strings.company_ai_context_hint(MAX_AI_CONTEXT_CHARS), role="hint")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        layout.addWidget(self.context_editor)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addStretch(1)
+        row.addWidget(self.context_save_button)
+        layout.addLayout(row)
+        return section
 
     def _build_consecutives(self) -> QWidget:
         section = QWidget()
@@ -184,6 +216,25 @@ class CompanyView(QWidget):
         self.stack.setCurrentIndex(_FORM)
         self._sync_save()
 
+    def show_context(self, text: str) -> None:
+        """Loads the saved context as the new baseline, discarding what was typed."""
+        self._context_baseline = text
+        self.context_editor.setPlainText(text)
+        self._sync_context_save()
+
+    def mark_context_saved(self, text: str) -> None:
+        """After a save: ``text`` is the baseline; what was typed meanwhile stays."""
+        self._context_baseline = text
+        self._sync_context_save()
+
+    def is_context_dirty(self) -> bool:
+        """The service strips the text, so trailing whitespace alone is not an edit."""
+        return self.context_editor.toPlainText().strip() != self._context_baseline
+
+    def set_context_busy(self, busy: bool) -> None:
+        self._context_busy = busy
+        self._sync_context_save()
+
     def set_consecutives(self, last_fc: int, last_nc: int) -> None:
         self.fc_value.setText(_consecutive_text(last_fc))
         self.nc_value.setText(_consecutive_text(last_nc))
@@ -222,3 +273,9 @@ class CompanyView(QWidget):
     def _request_save(self) -> None:
         if self.form.validate():
             self.save_requested.emit(self.form.values())
+
+    def _sync_context_save(self) -> None:
+        self.context_save_button.setEnabled(self.is_context_dirty() and not self._context_busy)
+
+    def _request_context_save(self) -> None:
+        self.context_save_requested.emit(self.context_editor.toPlainText())

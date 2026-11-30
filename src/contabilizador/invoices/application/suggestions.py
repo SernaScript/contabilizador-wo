@@ -12,6 +12,7 @@ from contabilizador.invoices.domain.mapping import LineMapping, MappingKey
 from contabilizador.invoices.domain.normalization import mapping_key_for
 from contabilizador.invoices.domain.stored import StoredInvoice, StoredLine
 from contabilizador.invoices.domain.suggestion import MappingSuggestion, suggest_mapping
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.application.ports import SupplierConfigRepository
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
 
@@ -24,6 +25,7 @@ def suggest_for_line(
         assigned=line.assigned,
         remembered=remembered,
         supplier_default_product=config.default_product_code if config else None,
+        supplier_default_origin=config.origin if config else ChangeOrigin.USER,
     )
 
 

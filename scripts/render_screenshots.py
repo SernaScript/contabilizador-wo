@@ -27,11 +27,11 @@ from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
+from contabilizador.composition import Services, build_services
 from contabilizador.exports.application.export_batch import ExportRequest
 from contabilizador.exports.domain.world_office import DocumentType
 from contabilizador.invoices.domain.document import ParsedDocument
 from contabilizador.ui.app import bootstrap
-from contabilizador.ui.composition import Services, build_services
 from contabilizador.ui.main_window import MainWindow
 from contabilizador.ui.pages.invoices.model import Column
 from contabilizador.ui.settings import AppSettings

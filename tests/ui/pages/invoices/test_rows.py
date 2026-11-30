@@ -277,3 +277,27 @@ def test_flow_step_and_page_summary() -> None:
     assert summary.attention == 2
     assert summary.exportable_cufes == ("cufe-1",)
     assert summary.flow_step == 1
+
+
+def _assistant_document():
+    return make_pending_document(mappings=(LineMapping("P-PAPEL", "CC-1"), None), by_assistant=True)
+
+
+def test_line_row_carries_by_assistant() -> None:
+    (row,) = rows_for(_assistant_document())
+
+    assert [line.by_assistant for line in row.lines] == [True, False]
+    assert LineRow.__dataclass_fields__["by_assistant"].default is False
+
+
+def test_optimistic_product_edit_clears_by_assistant_and_cost_center_edit_keeps_it() -> None:
+    (row,) = rows_for(_assistant_document())
+
+    edited = row.lines[0].with_value(FIELD_PRODUCT, "P-OTRO")
+    other = row.lines[0].with_value(FIELD_COST_CENTER, "CC-2")
+
+    assert row.lines[0].by_assistant is True
+    assert edited.by_assistant is False
+    # Como AssignDocumentMapping: solo el centro de costo conserva el producto del asistente
+    assert other.by_assistant is True
+    assert other.source is MappingSource.ASSIGNED

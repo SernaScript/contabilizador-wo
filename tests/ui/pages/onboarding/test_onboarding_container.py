@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import Any, cast
 
 from contabilizador.catalog.application.use_cases import ListProducts
+from contabilizador.composition import Services
 from contabilizador.invoices.domain.status import InvoiceStatus
 from contabilizador.shared import strings
 from contabilizador.ui import actions
-from contabilizador.ui.composition import Services
 from contabilizador.ui.pages.onboarding.container import (
     PAGE_CATALOGS,
     PAGE_INVOICES,

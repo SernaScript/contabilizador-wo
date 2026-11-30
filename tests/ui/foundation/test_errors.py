@@ -1,12 +1,16 @@
 """ErrorPresenter: every exception becomes Spanish copy (what happened + how to fix it)."""
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
 from contabilizador.catalog.application.import_catalog import UnreadableCatalogFileError
-from contabilizador.companies.application.errors import DuplicateCompanyNameError
+from contabilizador.companies.application.errors import (
+    ContextTooLongError,
+    DuplicateCompanyNameError,
+)
 from contabilizador.exports.domain.consecutives import ConsecutiveRange
 from contabilizador.exports.domain.errors import (
     BatchAlreadyVoidedError,
@@ -31,6 +35,8 @@ from contabilizador.invoices.application.errors import (
     LineNotFoundError,
 )
 from contabilizador.invoices.domain.errors import InvalidDocumentError, UnsupportedDocumentError
+from contabilizador.mcp_server.clients.claude_code import ClaudeCodeError
+from contabilizador.mcp_server.clients.desktop_config import InvalidDesktopConfigError
 from contabilizador.shared import strings
 from contabilizador.ui.errors import ErrorPresentation, ErrorPresenter
 from contabilizador.ui.tasks import TaskCancelledError
@@ -155,6 +161,29 @@ def test_duplicate_company_names_the_company(presenter: ErrorPresenter) -> None:
 
     assert shown.message == strings.company_name_taken("WEARE DEV S.A.S")
     assert shown.hint == strings.ERROR_DUPLICATE_COMPANY_HINT
+
+
+def test_a_context_that_is_too_long_says_how_long_and_the_limit(presenter: ErrorPresenter) -> None:
+    shown = presenter.present(ContextTooLongError(20_001, 20_000))
+
+    assert shown.title == "El contexto es demasiado largo"
+    assert shown.message == "Tiene 20.001 caracteres y el máximo es 20.000."
+    assert shown.hint == "Acórtalo y vuelve a guardarlo."
+    assert "ContextTooLongError" in shown.details
+
+
+def test_invalid_desktop_config_says_it_was_left_untouched(presenter: ErrorPresenter) -> None:
+    shown = presenter.present(InvalidDesktopConfigError(Path("config.json"), "bad json"))
+
+    assert shown.title == strings.ASSISTANT_INVALID_DESKTOP_CONFIG_TITLE
+    assert shown.message == strings.ASSISTANT_INVALID_DESKTOP_CONFIG_MESSAGE
+
+
+def test_claude_code_failure_shows_what_the_cli_said(presenter: ErrorPresenter) -> None:
+    shown = presenter.present(ClaudeCodeError("permission denied"))
+
+    assert shown.title == strings.ASSISTANT_CLAUDE_CODE_FAILED_TITLE
+    assert shown.message == "permission denied"
 
 
 def test_stale_invoice_says_the_list_was_refreshed(presenter: ErrorPresenter) -> None:

@@ -57,9 +57,36 @@ Typical monthly flow (the window has a sidebar with **Facturas**, **Proveedores*
    consecutives come back) or release selected invoices to export them again.
 
 Keyboard: Ctrl/Cmd+O import files, Ctrl/Cmd+Shift+O import a folder, Ctrl/Cmd+E export,
-Ctrl/Cmd+F search, Ctrl/Cmd+1..5 pages, Ctrl/Cmd+/ the shortcuts sheet, Space expands an
+Ctrl/Cmd+F search, Ctrl/Cmd+1..6 pages, Ctrl/Cmd+/ the shortcuts sheet, Space expands an
 invoice, Esc clears the selection. Window size, last company, detail panel and splitters
 are remembered (`QSettings`).
+
+## Asistente IA
+
+The **Asistente IA** page connects Claude Desktop and Claude Code to a bundled MCP server
+(`python -m contabilizador.mcp_server`, same interpreter and data folder as the app) so
+Claude can configure suppliers, catalog and invoices for you.
+
+- **Claude Desktop**: press *Conectar*. The app adds `contabilizador-wo` to
+  `claude_desktop_config.json` (a backup of the original is kept and your other servers are
+  left untouched) and asks you to restart Claude Desktop. An invalid config file is never
+  overwritten.
+- **Claude Code**: install the `claude` CLI, open the page and press *Conectar* (it runs
+  `claude mcp add --scope user`). *Quitar* removes it.
+- *Verificar conexión* starts the server like a client would and lists tools, skills and the
+  database. It makes no model call, so it costs no tokens. The page also shows the last
+  client that connected (its first tool call; *Verificar* and health checks do not count).
+- After moving or reinstalling the app, press *Conectar* again: the Claude Desktop entry
+  still points to the old location, and the page shows "Desactualizado: vuelve a
+  conectar" until you do.
+
+Every change the assistant proposes needs your approval before it is written, and a batch is
+applied all or nothing.
+
+In Facturas, a product the assistant chose (directly, through the line memory or as a
+supplier's default product) carries an "IA" mark, and the export sheet counts those lines
+before you export. Choosing only the cost center keeps the mark; choosing the product
+yourself, even the same one, clears it.
 
 ## Test and lint
 
@@ -101,13 +128,17 @@ Screaming + hexagonal. Each business module has three layers; `domain/` is pure 
 
 ```
 src/contabilizador/
-  companies/   company and its World Office export defaults
-  suppliers/   supplier configuration per company + NIT (allowed products, default)
-  catalog/     products and cost centers, Excel import
-  invoices/    DIAN XML parsing, CUFE dedup, line mapping memory, totals check
-  exports/     consecutives, batches (void/release), World Office workbook writer
-  shared/      SQLAlchemy base/engine, Alembic migrations, user paths, Spanish UI copy
-  ui/          PySide6 shell, pages, widgets, theme (see below)
+  composition.py  build_services: the only place that picks adapters
+  companies/      company and its World Office export defaults
+  suppliers/      supplier configuration per company + NIT (allowed products, default)
+  catalog/        products and cost centers, Excel import
+  invoices/       DIAN XML parsing, CUFE dedup, line mapping memory, totals check
+  exports/        consecutives, batches (void/release), World Office workbook writer
+  mcp_server/     bundled MCP server (stdio): read and write tools over the use cases,
+                  skills, connection heartbeat, and the Claude Desktop / Claude Code
+                  connectors and verification the Asistente IA page uses (clients/)
+  shared/         SQLAlchemy base/engine, Alembic migrations, user paths, Spanish UI copy
+  ui/             PySide6 shell, pages, widgets, theme (see below)
 ```
 
 | Layer            | Contents                                                         |
@@ -122,7 +153,7 @@ Cross-module seams:
   suppliers, catalog and invoices repositories satisfy structurally.
 - `exports/infrastructure/invoice_candidate_source.py` adapts stored invoices (with their
   effective line mapping: manual > memory > supplier default) into export candidates.
-- `ui/composition.py` (`build_services`) is the only place that picks adapters; it runs
+- `composition.py` (`build_services`) is the only place that picks adapters; it runs
   migrations and wires every use case into a `Services` object the window receives.
 
 ### UI
@@ -130,11 +161,11 @@ Cross-module seams:
 ```
 ui/
   app.py            entry point: translator (Spanish Qt buttons), fonts, theme, task runner
-  composition.py    build_services: the only place that picks adapters
   main_window.py    shell: sidebar + company switcher, stacked pages, toasts, window-wide
                     drop overlay, global shortcuts; wires the pages to each other
   pages/<area>/     invoices, export (sheet), suppliers (page + wizard), catalogs, batches,
-                    company (page + new company flow), onboarding (Primeros pasos)
+                    company (page + new company flow), onboarding (Primeros pasos),
+                    assistant (Asistente IA)
                     container.py runs use cases; view.py and the other widgets only receive
                     data and emit signals; rows.py / model.py hold pure view models
   widgets/          presentational building blocks (sidebar, status pill, toast, banner,

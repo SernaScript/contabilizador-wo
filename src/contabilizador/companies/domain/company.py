@@ -16,6 +16,7 @@ class Company:
         warehouse: `Bodega` (e.g. "Principal").
         unit: `Unidad de medida` (e.g. "Und.").
         payment_form: `FormaPago`; always "Credito" for now.
+        ai_context: free text the assistant reads to understand the business; may be empty.
     """
 
     id: int | None
@@ -24,6 +25,7 @@ class Company:
     warehouse: str
     unit: str
     payment_form: str = DEFAULT_PAYMENT_FORM
+    ai_context: str = ""
 
     def __post_init__(self) -> None:
         if not self.name.strip():

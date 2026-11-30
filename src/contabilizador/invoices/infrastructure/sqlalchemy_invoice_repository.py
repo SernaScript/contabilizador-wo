@@ -12,6 +12,7 @@ from contabilizador.invoices.domain.status import InvoiceStatus
 from contabilizador.invoices.domain.stored import StoredInvoice, StoredLine
 from contabilizador.invoices.infrastructure.orm import InvoiceLineRow, InvoiceRow
 from contabilizador.shared.db import read_session, write_session
+from contabilizador.shared.origin import ChangeOrigin
 
 
 class SqlAlchemyInvoiceRepository:
@@ -94,6 +95,7 @@ class SqlAlchemyInvoiceRepository:
             .values(
                 product_code=mapping.product_code if mapping else None,
                 cost_center_code=mapping.cost_center_code if mapping else None,
+                mapping_origin=(mapping.origin if mapping else ChangeOrigin.USER).value,
             )
         )
         with write_session(self._session_factory) as session:
@@ -164,7 +166,11 @@ def _to_stored(row: InvoiceRow) -> StoredInvoice:
             position=line_row.position,
             line=parsed,
             assigned=(
-                LineMapping(line_row.product_code, line_row.cost_center_code)
+                LineMapping(
+                    line_row.product_code,
+                    line_row.cost_center_code,
+                    ChangeOrigin(line_row.mapping_origin),
+                )
                 if line_row.product_code is not None
                 else None
             ),

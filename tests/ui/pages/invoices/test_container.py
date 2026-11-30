@@ -14,13 +14,13 @@ import pytest
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
+from contabilizador.composition import Services, build_services
 from contabilizador.exports.domain.readiness import Readiness
 from contabilizador.invoices.application.assign_line_mapping import LineAssignment
 from contabilizador.invoices.application.errors import ImportCancelledError, InvoiceNotFoundError
 from contabilizador.invoices.domain.mapping import LineMapping
 from contabilizador.invoices.domain.suggestion import MappingSource
 from contabilizador.shared import strings
-from contabilizador.ui.composition import Services, build_services
 from contabilizador.ui.errors import CONTEXT_IMPORT, ErrorPresentation, ErrorPresenter
 from contabilizador.ui.pages.invoices import InvoicesPage
 from contabilizador.ui.pages.invoices.container import InvoicesPage as ContainerClass

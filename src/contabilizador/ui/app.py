@@ -17,9 +17,9 @@ from typing import Protocol
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from contabilizador.composition import Services, build_services
 from contabilizador.shared.paths import default_database_path
 from contabilizador.ui.branding import app_icon
-from contabilizador.ui.composition import Services, build_services
 from contabilizador.ui.fonts import FontRegistration, apply_app_font
 from contabilizador.ui.main_window import MainWindow
 from contabilizador.ui.settings import AppSettings

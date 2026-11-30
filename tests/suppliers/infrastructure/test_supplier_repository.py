@@ -1,7 +1,10 @@
+from dataclasses import replace
+
 from sqlalchemy.orm import Session, sessionmaker
 
 from contabilizador.companies.domain.company import Company
 from contabilizador.companies.infrastructure.repository import SqlAlchemyCompanyRepository
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
 from contabilizador.suppliers.infrastructure.repository import SqlAlchemySupplierConfigRepository
 
@@ -57,3 +60,15 @@ def test_deleting_company_cascades_to_suppliers(session_factory: sessionmaker[Se
     repo.save(_config(cid))
     SqlAlchemyCompanyRepository(session_factory).delete(cid)
     assert repo.list_by_company(cid) == []
+
+
+def test_save_keeps_the_origin(session_factory: sessionmaker[Session]) -> None:
+    cid = _cid(session_factory)
+    repo = SqlAlchemySupplierConfigRepository(session_factory)
+    repo.save(replace(_config(cid), origin=ChangeOrigin.ASSISTANT))
+    got = repo.get(cid, "900123456")
+    assert got is not None and got.origin is ChangeOrigin.ASSISTANT
+    assert repo.list_by_company(cid)[0].origin is ChangeOrigin.ASSISTANT
+    repo.save(_config(cid))
+    got = repo.get(cid, "900123456")
+    assert got is not None and got.origin is ChangeOrigin.USER

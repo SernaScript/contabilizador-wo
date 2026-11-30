@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from contabilizador.shared.origin import ChangeOrigin
 from contabilizador.suppliers.application.ports import SupplierConfigRepository
 from contabilizador.suppliers.domain.supplier_config import SupplierConfig
 
@@ -28,6 +29,8 @@ class ConfigureSupplier:
         name: str,
         product_codes: Sequence[str],
         default_product_code: str,
+        *,
+        origin: ChangeOrigin = ChangeOrigin.USER,
     ) -> SupplierConfig:
         # dict.fromkeys quita duplicados conservando el orden
         codes = tuple(dict.fromkeys(c.strip() for c in product_codes if c.strip()))
@@ -37,6 +40,7 @@ class ConfigureSupplier:
             name=name.strip(),
             product_codes=codes,
             default_product_code=default_product_code.strip(),
+            origin=origin,
         )
         self._suppliers.save(config)
         return config
